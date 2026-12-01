@@ -1,0 +1,101 @@
+---
+title: Onsite Display Auction
+description: How the Onsite Display Auction API works — entity structure, budget model, retailer review, and delivery gates.
+---
+
+Onsite Display Auction campaigns let an advertiser promote products through display placements on a retailer's site, bought through auction. This API lets you create and configure those campaigns and their line items programmatically, rather than in Criteo Commerce Max.
+
+This API is experimental. Contracts may change. Check with your Criteo contact before committing to production timelines.
+
+---
+
+## Entity structure
+
+Three objects make up an Onsite Display Auction integration.
+
+| Entity | What it owns |
+|---|---|
+| **Campaign** | Total budget, flight dates, objective |
+| **Line item** | Retailer, products, page type, targeting, creatives |
+| **Creative** | The ad asset — built in Commerce Max, attached by reference |
+
+A campaign can contain multiple line items. Each line item serves on exactly one retailer. To run on three retailers, create three line items under the same campaign.
+
+Creatives are built in the Creative Builder in Commerce Max and attached to a line item by ID. This API does not create or edit creatives.
+
+---
+
+## How budgets work
+
+Budget is set on the **campaign**, not on individual line items. You set one total budget and the campaign's flight dates; Criteo distributes that budget across the campaign's line items. Allocation is recalculated nightly and weighted toward the line items best able to spend it.
+
+Line item budgets are calculated, not configured — they cannot be set through this API.
+
+Bidding is automatic. Every line item uses automatic bid optimisation. Manual bids are not available.
+
+<Note>
+  If a budget must be dedicated to a single line item, create a campaign that contains only that line item.
+</Note>
+
+---
+
+## Getting a line item live
+
+Five stages, from creation to serving.
+
+1. **Create the campaign** — set the total budget, flight dates, and objective.
+2. **Create and configure the line item** — select the retailer, then add products, page type, targeting, and creatives. The API does not enforce an order.
+3. **Check it is complete** — six required blocks must be configured before submission. The [submit endpoint](/retail-media/experimental/docs/line-items-core#submit-a-line-item) returns which are still missing.
+4. **Submit for retailer review** — the line item enters retailer review. The retailer picks it up in the Line Item Review Center.
+5. **It serves** — once approved and funded, the line item delivers. Criteo allocates budget to it nightly.
+
+---
+
+## Retailer review
+
+Auction line items use **partial approval**. The retailer reviews three properties independently: creatives, products, and manual targeting. They can approve some and reject others.
+
+A line item starts serving on its approved properties immediately — it can deliver below your expectations while rejected properties are still outstanding. The [diagnostics endpoint](/retail-media/experimental/docs/line-item-diagnostics) reports which properties are blocking delivery.
+
+Editing a line item that has already been reviewed sends only the changed properties back to the retailer. Previously approved properties stay approved and the line item keeps serving during the review. Line items originally created in Commerce Max are auto-approved, so an API edit will trigger a review cycle.
+
+---
+
+## What must be true before a line item serves
+
+Four independent checks. Any one can stop delivery on its own.
+
+| Check | The question it answers |
+|---|---|
+| **Complete** | Have all required blocks been configured? |
+| **Active** | Is the line item not paused? |
+| **Within budget** | Has it reached a daily or lifetime budget cap? |
+| **Approved** | Has the retailer approved the properties it needs? |
+
+There is no single overall status. A line item can be active and approved but still not deliver because it hit the day's budget cap. Budget caps apply at campaign level as well, so a correctly configured line item can be blocked by its parent campaign.
+
+A new line item will not spend on its first day — budget allocation runs overnight, so the first allocation arrives the next day.
+
+---
+
+## What this API does not do yet
+
+| Not available | What to do instead |
+|---|---|
+| Creating or editing creatives | Build in the Creative Builder in Commerce Max, then attach by ID |
+| Forecasting | Use the Onsite Display Forecaster in Commerce Max |
+| Line item budgets and pacing | Set one budget on the campaign — allocation is automatic |
+| Manual bidding | Automatic bid optimisation only |
+| Preferred Deals and Sponsorship | Auction buy type only |
+| Bulk edits across line items | One line item per call |
+
+---
+
+## Who does what
+
+| | Retailer / OMS integration | Demand partner integration |
+|---|---|---|
+| Creates campaigns and line items | Yes, for the advertisers they sell to | Yes, within the access an advertiser or retailer grants them |
+| Approves line items | Yes — approval sits with the retailer | No |
+| Builds creatives | In the Creative Builder | In the Creative Builder, or receives a creative ID |
+| Diagnoses delivery issues | Yes | Yes |
