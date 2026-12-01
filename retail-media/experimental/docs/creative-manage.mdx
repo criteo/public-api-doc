@@ -14,7 +14,7 @@ Use these endpoints to build creatives programmatically and attach them to line 
 
 ## Prerequisites
 
-- **Auth scope**: `RetailMedia_Campaign_Write` — see [Authentication](/retail-media/experimental/docs/authentication)
+- **Auth scope**: `RetailMedia_Campaign_Manage` — see [Authentication](/retail-media/experimental/docs/authentication)
 - **Account ID**: the account in which to create the creative
 - **Retailer ID**: the retailer the creative is for — see [Get Creative Templates](/retail-media/experimental/docs/creative-templates)
 - **Template ID**: the template to use — fetch it from [Get Creative Templates](/retail-media/experimental/docs/creative-templates) and confirm required fields and asset dimensions
@@ -26,27 +26,32 @@ Use these endpoints to build creatives programmatically and attach them to line 
 
 ### 1. Create a creative
 
-[→ `POST /retail-media/accounts/{account-id}/creatives/create`](<!-- TODO: add reference link when Dec 10 OAS lands -->)
+[→ `POST /retail-media/accounts/{account-id}/creatives`](/retail-media/experimental/reference/campaign/create-creative)
 
-Provide the `retailerId`, `templateId`, and all required fields defined by the template. The endpoint validates asset dimensions and file size against the template's constraints and returns an error if they are not met.
+Provide `name`, `retailerId`, `templateId`, and `templateVariableValues`. The variable IDs and their expected value types come from the template — fetch the template first using [Get Creative Templates](/retail-media/experimental/docs/creative-templates). The endpoint validates asset dimensions and file size against the template's constraints.
 
 ```bash
-curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/4567891234567891/creatives/create" \
+curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/4567891234567891/creatives" \
   -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
   -H "Content-Type: application/json" \
   -d '{
-    "data": {
-      "attributes": {
-        "retailerId": "1141",
-        "templateId": "305",
-        "name": "My creative name",
-        "fields": {
-          <!-- TODO: replace with actual template field names and values from the template response -->
-          "imageAssetId": "<ASSET_ID>",
-          "destinationUrl": "https://example.com"
+    "name": "My creative name",
+    "retailerId": 1141,
+    "templateId": 305,
+    "templateVariableValues": [
+      {
+        "id": "<VARIABLE_ID>",
+        "filesVariableValue": {
+          "assetIds": ["<ASSET_ID>"]
+        }
+      },
+      {
+        "id": "<VARIABLE_ID>",
+        "hyperlinkVariableValue": {
+          "url": "https://example.com"
         }
       }
-    }
+    ]
   }'
 ```
 
@@ -54,27 +59,21 @@ Save the stable creative `id` from the response — this ID does not change when
 
 ### 2. Retrieve a creative
 
-[→ `GET /retail-media/accounts/{account-id}/creatives/{creative-id}`](<!-- TODO: add reference link when Dec 10 OAS lands -->)
+[→ `GET /retail-media/accounts/{account-id}/creatives/{creative-id}`](/retail-media/experimental/reference/campaign/get-creative)
 
 Pass the stable creative ID. Always returns the latest version of the creative with all field values.
 
 ### 3. Modify a creative
 
-[→ `PUT /retail-media/accounts/{account-id}/creatives/{creative-id}`](<!-- TODO: add reference link when Dec 10 OAS lands -->)
+[→ `PUT /retail-media/accounts/{account-id}/creatives/{creative-id}`](/retail-media/experimental/reference/campaign/update-creative)
 
 Pass the stable creative ID. Supply the full set of fields — `PUT` replaces the creative content. The stable creative ID does not change after a modification.
-
-### 4. Preview a creative
-
-[→ `GET /retail-media/accounts/{account-id}/creatives/{creative-id}/preview`](<!-- TODO: add reference link when Dec 10 OAS lands -->)
-
-Returns an iFrame of the creative in its latest state. Use this to verify the visual output before associating the creative to a line item.
 
 ---
 
 ## Verify
 
-A successful create returns HTTP `201` with the stable creative `id`. Retrieve the creative (`GET`) and confirm all fields match what you submitted. Use the preview endpoint to visually confirm the ad renders correctly.
+A successful create returns HTTP `201` with the stable creative `id`. Retrieve the creative (`GET`) and confirm all fields match what you submitted.
 
 To associate the creative with a line item, pass the stable `id` to [Manage Line Item Creatives](/retail-media/experimental/docs/line-item-creatives).
 

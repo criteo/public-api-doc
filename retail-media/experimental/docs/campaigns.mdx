@@ -1,40 +1,40 @@
 ---
 title: Campaigns
-original_file: to-migrate/criteo-dev-portal-full-export/merged_export/Retail_Media/v2026-preview/docs/Guides for Retail Media API/campaigns/index.md
+description: What a campaign is, how the two campaign types differ, and what is fixed at creation.
 ---
 
-## Introduction
+A campaign is the top-level container for a Retail Media integration. It holds the budget, flight dates, objective, and all the line items that run under it.
 
-<Info>
-  Campaigns define the high-level configuration for advertising across retailer inventory.
-</Info>
+---
 
-They act as containers for line items, which control delivery, targeting, and bidding. Campaign behavior and configuration may vary depending on the buy type (e.g., Sponsored Products or Onsite Display).
+## Campaign types
 
-<Frame>
-  <img src="/images/retail-media/experimental/docs/ccf956f-campaign1.png" />
-</Frame>
+Two campaign types are supported. The type is set at creation and cannot be changed.
 
-### What to Know about Campaigns
+| Type | Use case | Objective |
+|---|---|---|
+| `SponsoredProducts` | Promote individual products in search and browse placements | `Clicks`, `Conversion`, or `Revenue` |
+| `OnsiteDisplay` | Promote products through display placements on a retailer's site | `Impressions` only |
 
-* A campaign represents a marketing objective and contains _line items_
-* Campaigns may hold line items across multiple brands and retailers
-* Campaigns support optional budgeting and attribution controls
-* Budgets may additionally be controlled at the line item level
-* Several [reports](/retail-media/v2025.07/docs/demand-side-analytics-get-started) are available to measure campaign performance
-* Accounts are limited to 100,000 active campaigns
-* Supported campaign types depend on the buy type (e.g., Sponsored Products, Onsite Display)
+Both types use `buyType: Auction`. Preferred Deals and Sponsorship are not available through this API.
 
-***
+---
 
-## Quick Start Process
+## What is fixed at creation
 
-1. Create a campaign
+`campaignType`, `buyType`, `objective`, `regulatedCategory`, and `billByRetailerId` cannot be changed after the campaign is created. Everything else — name, budget, dates, attribution settings — can be updated via PATCH.
 
-2. Create a line item
+---
 
-3. Configure targeting, creatives, and bidding on the line item
+## Budget and status
 
-4. Assign the campaign to an account balance
+Budget is set on the campaign as a capped total. For OnsiteDisplay Auction, budget and dates live exclusively at the campaign level — line items have no budget or pacing controls. For SponsoredProducts, budget can also be set at the line item level.
 
-5. Activate your line item
+Campaign `status` is derived from its line items — it becomes `Active` as soon as at least one line item is active. It cannot be set directly.
+
+---
+
+## Balances
+
+A campaign must have at least one balance linked before it can spend. Balances can be provided at creation via `drawableBalanceIds` or linked afterwards. See [Balance Management](/retail-media/docs/balances).
+

@@ -27,6 +27,8 @@ This guide covers creating a campaign, updating its budget or flight dates, and 
 
 Provide `name`, `campaignType`, `buyType`, `objective`, `budgetDetails.amount`, and `scheduleDetails`. `campaignType`, `buyType`, `objective`, `regulatedCategory`, and `billByRetailerId` are set only on creation and cannot be changed later.
 
+**SponsoredProducts** accepts `Clicks`, `Conversion`, or `Revenue` as `objective`. **OnsiteDisplay** accepts `Impressions` only and requires a real `endDate` — the indefinite date `9999-12-30` is refused.
+
 ```bash
 curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/4567891234567891/campaigns" \
   -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
@@ -50,11 +52,9 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/45678912
   }'
 ```
 
-Save `data.id` from the response — this is the `campaignId` used to create line items and for future updates.
+For an OnsiteDisplay campaign, set `"campaignType": "OnsiteDisplay"` and `"objective": "Impressions"`. All other required fields are identical.
 
-<Warning>
-  `objective` must be compatible with `campaignType`: `SponsoredProducts` accepts `Clicks`, `Conversion`, `Revenue`; `OnsiteDisplay` accepts `Impressions` only. A mismatch returns `invalid-objective-campaign-type`.
-</Warning>
+Save `data.id` from the response — this is the `campaignId` used to create line items and for future updates.
 
 ### 2. Update a campaign
 
@@ -87,8 +87,9 @@ A successful create returns HTTP `201` with the new campaign `id` in `data.id`. 
 | Limit | Value |
 |---|---|
 | `campaignType` | `SponsoredProducts`, `OnsiteDisplay` — immutable after creation |
-| `objective` | `SponsoredProducts`: `Clicks`, `Conversion`, `Revenue` — `OnsiteDisplay`: `Impressions` |
-| `endDate` | Cannot be `9999-12-30T00:00:00Z` for dynamic objectives |
+| `objective` | `SponsoredProducts`: `Clicks`, `Conversion`, `Revenue` — `OnsiteDisplay`: `Impressions` only |
+| `endDate` | `OnsiteDisplay`: real date required — `9999-12-30T00:00:00Z` is refused. `SponsoredProducts`: `9999-12-30T00:00:00Z` allowed for indefinite campaigns |
+| Budget controls | `OnsiteDisplay`: campaign level only — line items have no budget or pacing controls. `SponsoredProducts`: campaign and line item level |
 | `name` | 1–255 characters, unique within the account |
 | `budgetDetails.memo` | Up to 250 characters |
 | `companyName` / `onBehalfCompanyName` | EU DSA fields, supply accounts only, max 255 characters |
