@@ -9,9 +9,8 @@ This guide covers submitting an offsite performance report request and downloadi
 
 ## Prerequisites
 
-- **Auth scope**: `retail-media:read` — see [Authentication](/retail-media/experimental/docs/authentication)
-- **Account ID**: an `accountId` with active offsite campaigns — obtained from [your account list](/retail-media/experimental/reference/gateway/get-me)
-- **Status and output endpoints**: use the stable equivalents at `GET /2026-07/retail-media/reports/{reportId}/status` and `GET /2026-07/retail-media/reports/{reportId}/output` to poll and download
+- **Auth scope**: `RetailMedia_Analytics_Read` — see [Authentication](/retail-media/experimental/docs/authentication)
+- **Account ID**: an `accountId` with active offsite campaigns — obtained from [your account list](/retail-media/experimental/reference/gateway/experimentalretail-mediame)
 
 ---
 
@@ -19,7 +18,7 @@ This guide covers submitting an offsite performance report request and downloadi
 
 ### 1. Submit the offsite report request
 
-[→ `POST /retail-media/reports/offsite`](/retail-media/experimental/reference/analytics/create-offsite-report)
+[→ `POST /retail-media/reports/offsite`](/retail-media/experimental/reference/analytics/experimentalretail-mediareportsoffsite)
 
 Provide `accountIds`, `startDate`, `endDate`, and your desired `metrics` and `dimensions`. All four are required when using custom metrics/dimensions.
 
@@ -55,9 +54,13 @@ Save `data.id` from the response — this is the `reportId` used to poll for sta
   `winRate` is only available for Sponsored Products campaigns. When requesting it, either set `campaignType: sponsoredProducts` or include `campaignTypeName` in your `dimensions`.
 </Note>
 
+<Note>
+  The status and output steps are only available in the stable version. `GET /reports/{reportId}/status` and `GET /reports/{reportId}/output` are not part of `Experimental`, so call them on `2026-07`.
+</Note>
+
 ### 2. Poll for status
 
-[→ `GET /2026-07/retail-media/reports/{reportId}/status`](/retail-media/reference/analytics/get-report-status)
+[→ `GET /2026-07/retail-media/reports/{reportId}/status`](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareports-status)
 
 Poll until `data.attributes.status` is `success`. Retry on `pending` or `running`. On `failure`, the request was invalid — do not retry without changing the parameters.
 
@@ -65,7 +68,7 @@ The `expiresAt` field in the response indicates when the report output will expi
 
 ### 3. Download the output
 
-[→ `GET /2026-07/retail-media/reports/{reportId}/output`](/retail-media/reference/analytics/get-report-output)
+[→ `GET /2026-07/retail-media/reports/{reportId}/output`](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareports-output)
 
 Returns the report data in the format specified at submission (`json`, `json-compact`, `json-newline`, or `csv`).
 
