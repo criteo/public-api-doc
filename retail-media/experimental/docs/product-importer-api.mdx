@@ -9,9 +9,8 @@ This guide covers submitting a batch of product changes and checking their impor
 
 ## Prerequisites
 
-- **Auth scope**: `retail-media:manage` — see [Authentication](/retail-media/experimental/docs/authentication)
+- **Auth scope**: `RetailMedia_Catalog_Manage` (submit), `RetailMedia_Catalog_Read` (report) — see [Authentication](/retail-media/experimental/docs/authentication)
 - **Merchant ID**: the `merchantId` that owns the catalog
-- **Regional URL**: use the endpoint matching your region — `api.us.criteo.com` (Americas), `api.as.criteo.com` (APAC), `api.eu.criteo.com` (EMEA)
 
 ---
 
@@ -19,9 +18,9 @@ This guide covers submitting a batch of product changes and checking their impor
 
 ### 1. Submit the product batch
 
-[→ `POST /retail-media/catalog/products/batch`](/retail-media/experimental/reference/catalog/submit-product-batch)
+[→ `POST /retail-media/catalog/products/batch`](/retail-media/experimental/reference/catalog/experimentalretail-mediacatalogproductsbatch)
 
-Send up to 1,000 product operations in a single request. Each entry needs a `merchantId`, a `method` (`insert`, `update`, or `delete`), and a `product` object.
+Send up to 1,000 product operations in a single request. Each entry needs a `merchantId` and a `method` (`insert` or `delete`). For an insert, add a `product` object; required product fields are `id`, `title`, `link`, `imageLink` and `availability` (`in_stock`, `out_of_stock`, `preorder` or `backorder`). For a delete, set `productId` on the entry to the `id` of the product to remove.
 
 ```bash
 curl -X POST "https://api.criteo.com/experimental/retail-media/catalog/products/batch" \
@@ -40,8 +39,8 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/catalog/products/
           "imageLink": "https://www.example.com/images/trail-shoes-blue.jpg",
           "brand": "ExampleBrand",
           "gtin": "0123456789012",
-          "price": "89.99 USD",
-          "availability": "in stock",
+          "price": { "value": "89.99", "currency": "USD" },
+          "availability": "in_stock",
           "itemGroupId": "trail-shoes-group"
         }
       }
@@ -52,20 +51,20 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/catalog/products/
 Save the `operationToken` from the response — it's used to poll for import status.
 
 <Warning>
-  One `merchantId` per batch request. Including the same product ID more than once in a single batch is not allowed and will cause the entire batch to fail.
+  One `merchantId` per batch request. A batch that contains the same product more than once is rejected with HTTP `400` and no report is created.
 </Warning>
 
 ### 2. Poll for import status
 
-[→ `GET /retail-media/catalog/products/batch/report/{operationToken}`](/retail-media/experimental/reference/catalog/get-product-batch-report)
+[→ `GET /retail-media/catalog/products/batch/report/{operation-token}`](/retail-media/experimental/reference/catalog/experimentalretail-mediacatalogproductsbatchreport)
 
-Poll until the response indicates the batch has completed. Status values: `accepted` (queued), `validated` (processed successfully), `failed` (errors in the batch — check the report for details).
+Pass the `operationToken` from step 1. Retry with backoff while `status` is `ACCEPTED` or `IN_PROGRESS`. Stop when it reaches `VALIDATED`, `VALIDATED_WITH_ERRORS`, or `FAILED`. Per-product errors are listed in `errorDetails[]`.
 
 ---
 
 ## Verify
 
-A successful batch submission returns HTTP `200` with an `operationToken`. After polling to `validated`, the products are in Criteo's catalog. If the status is `failed`, the report contains per-product error details.
+A successful batch submission returns HTTP `202` with an `operationToken`. A `VALIDATED` status means all products were accepted. `VALIDATED_WITH_ERRORS` means some products were rejected and the remainder were accepted — check `errorDetails[]`. `FAILED` means all products in the batch were rejected.
 
 ---
 
@@ -75,7 +74,6 @@ A successful batch submission returns HTTP `200` with an `operationToken`. After
 - **Don't batch unchanged products.** Unnecessary updates create noise and slow processing.
 - **Products expire after 30 days** unless you set `expirationDate` (max 1 year from today).
 - **Submit deletions immediately** when a product is removed from your store — don't rely on expiration.
-- **Include `itemGroupId` when deleting a variant** to avoid catalog inconsistencies.
 
 ---
 
@@ -85,8 +83,11 @@ A successful batch submission returns HTTP `200` with an `operationToken`. After
 |---|---|
 | Max products per batch | 1,000 |
 | `merchantId` per request | One only |
-| Duplicate product ID in one batch | Rejected — the entire batch fails |
-| `method` values | `insert`, `update`, `delete` |
+| Duplicate product ID in one batch | Not allowed |
+| `method` values | `insert`, `delete` |
 | Product expiry | 30 days after last update (extend with `expirationDate`, max 1 year) |
+| Batch processing time | Up to 1 hour |
+| Report lifetime | 4 days |
 | `id` vs `itemGroupId` | Must be different and in different value ranges — do not mix them up |
-| Regional URLs | Americas: `api.us.criteo.com` · APAC: `api.as.criteo.com` · EMEA: `api.eu.criteo.com` |
+
+The upload is rejected immediately with HTTP `400`, and no report is created, if the batch contains duplicate products, more than 1,000 products, more than one merchant, or invalid dates.
