@@ -1,0 +1,86 @@
+---
+title: Creatives
+description: How Onsite Display creatives work in the Retail Media API — assets, templates, the stable creative ID, and how a creative goes from creation to serving.
+---
+
+A creative is the ad a shopper sees in an Onsite Display placement. Through the Retail Media API, you can build creatives programmatically, then attach them to line items — without going through Commerce Max.
+
+This API is in the `Experimental` version. Contracts may change. See the [versioning policy](/criteo-apis/docs/versioning-policy) for details.
+
+---
+
+## Building blocks
+
+Three objects make up a creative.
+
+| Object | What it is |
+|---|---|
+| **Asset** | A media file, such as an image, uploaded to Criteo and referenced by its asset ID |
+| **Template** | The contract a creative must follow: which fields are required or optional, which asset slots exist, and the dimension and file size limits that apply |
+| **Creative** | The ad itself. It is based on exactly one template and supplies a value for each of the template's fields |
+
+Templates are retailer-specific. A retailer only accepts creatives built on templates in its inventory, so you always look up the retailer's templates before creating a creative. See [Get Creative Templates](/retail-media/experimental/docs/creative-templates).
+
+---
+
+## The stable creative ID
+
+Every creative has one **stable creative ID**. It is returned when the creative is created and never changes, even after the creative is modified. It is the same ID shown in Commerce Max.
+
+Use the stable creative ID for every operation on a creative: retrieve, modify, preview, and attach to a line item.
+
+---
+
+## Latest version and serving version
+
+Once a creative is modified, two versions of it can exist at the same time:
+
+- **Latest version** — the most recent edit. Retrieving or previewing a creative by its stable ID always returns this version.
+- **Serving version** — the version approved by the retailer and currently delivering on a line item.
+
+After an edit, the serving version stays live until the retailer approves the new one. While both exist, the line item lists the same creative twice, once per version. See [Manage Line Item Creatives](/retail-media/experimental/docs/line-item-creatives).
+
+---
+
+## From creation to serving
+
+1. **Find a template** — list the retailer's templates and read the fields and asset requirements of the one you need. → [Get Creative Templates](/retail-media/experimental/docs/creative-templates)
+2. **Upload assets** — upload each image and keep the returned asset IDs.
+3. **Create the creative** — send the template ID and a value for each template field. The API validates asset dimensions and file size against the template. → [Create and Manage Creatives](/retail-media/experimental/docs/creative-manage)
+4. **Preview it** — check how the creative renders before attaching it.
+5. **Attach it to a line item** — associate the creative, and optionally its product collections, with an Onsite Display Auction line item. → [Manage Line Item Creatives](/retail-media/experimental/docs/line-item-creatives)
+6. **Retailer review** — creatives attached to a line item are reviewed by the retailer. A creative serves only once its `approvalStatus` is `Approved` or `AutoApproved`.
+
+To find creatives that already exist in an account, with their stable IDs and product collection limits, use [Search Enriched Creatives](/retail-media/experimental/docs/search-enriched-creatives).
+
+---
+
+## Product collections
+
+Some templates display products. For those, a creative carries **product collections**: groups of SKUs shown in the creative. The template sets how many collections a creative can have and how many products each collection can hold. [Search Enriched Creatives](/retail-media/experimental/docs/search-enriched-creatives) returns these limits for each creative.
+
+You set a creative's product collections when you attach it to a line item. See [Manage Line Item Creatives](/retail-media/experimental/docs/line-item-creatives).
+
+---
+
+## Rules to know
+
+| Rule | Detail |
+|---|---|
+| One media type per line item | All creatives on a line item must share the same media type: `Display` or `Video` |
+| Image only for now | Creatives built through the API are image creatives. Video is planned for Q1 2027 |
+| Asset upload | Upload images with `POST /retail-media/assets` until the new asset endpoints replace it in Q1 2027 |
+| Legacy formats | Flagship, Butterfly, Showcase, Display Panel and Digital Shelf Talker cannot be created through the API |
+| Retailer inventory | A creative can only use a template assigned to the target retailer |
+
+---
+
+## Availability
+
+| Capability | `Experimental` | Planned stable version |
+|---|---|---|
+| Search enriched creatives | Available | `2027.01` (already in the `2027.01` release candidate) |
+| Create, modify, retrieve and preview a creative; list and get templates | December 2026 | `2027.01` |
+| New asset endpoints (image and video), asset library, closed captions, line item creative previews | February 2027 | `2027.07` |
+
+Dates are indicative and may change.
