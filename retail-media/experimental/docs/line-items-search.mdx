@@ -12,8 +12,6 @@ The search endpoints let you retrieve line items in bulk by filtering on account
 - **Demand search** — query line items accessible from one or more demand accounts.
 - **Supply search** — query line items accessible from a supply account and its retailers.
 
-Both endpoints are paginated and return the same line item shape in the response.
-
 Both endpoints require the `RetailMedia_Campaign_Read` scope.
 
 ## Endpoints
@@ -23,7 +21,21 @@ Both endpoints require the `RetailMedia_Campaign_Read` scope.
 | `POST` | `/line-items/demand-search` | Search line items from demand accounts. |
 | `POST` | `/line-items/supply-search` | Search line items from a supply account. |
 
----
+## Filters and pagination
+
+- **Demand search** limits results to accessible accounts in the scope set by `accountIds`. If you provide campaign or line item IDs, a result must also match at least one ID from either list.
+- **Supply search** limits results to the requested `retailerIds` accessible under `supplyAccountId`. A result must also match `relationship` when supplied and at least one ID from either list when you provide campaign or line item IDs.
+
+To skip an optional filter, omit its array or send `[]`. An ID that cannot be matched contributes no results. If you supply filter IDs and none match, the response is `200 OK` with an empty `data` array. Explicit `null` is invalid for all ID arrays.
+
+Set pagination in the top-level `meta` object alongside `data`. Both fields are optional.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `meta.limit` | integer | Maximum number of results to return. Accepts 1–10,000 and defaults to 10,000. |
+| `meta.offset` | integer | Zero-based offset. Defaults to 0. |
+
+The response includes `meta.count` for the total number of matches before pagination, plus the applied `meta.limit` and `meta.offset`.
 
 ## Search Line Items — Demand
 
@@ -37,40 +49,42 @@ https://api.criteo.com/experimental/retail-media/line-items/demand-search
 
 ### Request Attributes
 
+Demand search requires at least one account ID in `accountIds`.
+
 | Attribute | Required | Type | Description |
 | --- | --- | --- | --- |
-| `accountIds` | Yes | array of strings | One or more demand account IDs to search from. |
+| `accountIds` | Yes | array of strings | Demand account IDs to search from. |
 | `includeChildrenAccounts` | No | boolean | When `true`, includes line items from child or sub-accounts of the specified accounts. |
 | `campaignIds` | No | array of strings | Filter results to line items belonging to these campaigns. Maximum 1,000 IDs. |
 | `lineItemIds` | No | array of strings | Filter results to these specific line item IDs. Maximum 1,000 IDs. |
-| `limit` | No | integer | Maximum number of results to return per page. Maximum 10,000. |
-| `offset` | No | integer | Zero-based offset for pagination. |
 
 **Sample Request**
 
 ```json
 {
   "data": {
-    "type": "DemandSearch",
+    "type": "SearchDemandAccountLineItemsInput",
     "attributes": {
       "accountIds": ["111222333"],
-      "campaignIds": ["987654321"],
-      "limit": 50,
-      "offset": 0
+      "campaignIds": ["987654321"]
     }
+  },
+  "meta": {
+    "limit": 50,
+    "offset": 0
   }
 }
 ```
 
 ### Response Attributes
 
-Results are returned as a paginated array under `data`. Each item contains:
+The response returns a paginated `data` array of resources with type `DemandAccountLineItem`. Each item's `attributes` contains these fields.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `lineItemId` | string | Unique identifier of the line item. |
 | `lineItemName` | string | Display name of the line item. |
-| `accountId` | string | The demand account the line item belongs to. |
+| `accountId` | string | The account that owns the line item's campaign. |
 | `campaignId` | string | The campaign the line item belongs to. |
 | `retailerId` | string | The retailer associated with the line item. |
 | `lineItemType` | string | Type of line item: `SponsoredProduct` or `OnsiteDisplay`. |
@@ -82,14 +96,6 @@ Results are returned as a paginated array under `data`. Each item contains:
 | `onsiteDisplay.auction.isDynamicMatch` | boolean | Onsite Display Auction: whether dynamic matching is enabled. |
 | `budgetStatus` | string | Whether the line item has budget headroom to serve ads: `BudgetAvailable`, `DailyBudgetReached`, `MonthlyBudgetReached`, `TotalBudgetReached` or `Unknown`. `Unknown` means the status could not be determined. |
 
-The response also includes a `metadata` object with pagination fields:
-
-| Field | Description |
-| --- | --- |
-| `count` | Total number of line items matching the search. |
-| `limit` | Page size used for this response. |
-| `offset` | Offset used for this response. |
-
 **Sample Response**
 
 ```json
@@ -97,7 +103,7 @@ The response also includes a `metadata` object with pagination fields:
   "data": [
     {
       "id": "112233445566778899",
-      "type": "LineItem",
+      "type": "DemandAccountLineItem",
       "attributes": {
         "lineItemId": "112233445566778899",
         "lineItemName": "Back-to-school display",
@@ -121,7 +127,9 @@ The response also includes a `metadata` object with pagination fields:
       }
     }
   ],
-  "metadata": {
+  "warnings": [],
+  "errors": [],
+  "meta": {
     "count": 1,
     "limit": 50,
     "offset": 0
@@ -134,20 +142,21 @@ The response also includes a `metadata` object with pagination fields:
 | HTTP Status | Code | Description |
 | --- | --- | --- |
 | `400` | `missing-request-body` | The request body is missing. |
-| `400` | `invalid-campaign-id` | A campaign ID is invalid. |
-| `400` | `invalid-line-item-id` | A line item ID is invalid. |
+| `400` | `missing-account-ids` | `accountIds` is missing or empty. |
+| `400` | `json-serialization-error` | An ID array was set to `null`. |
+| `400` | `too-many-account-ids` | More than 25 account IDs were supplied. |
 | `400` | `too-many-campaign-ids` | More than 1,000 campaign IDs were supplied. |
 | `400` | `too-many-line-item-ids` | More than 1,000 line item IDs were supplied. |
 | `400` | `invalid-offset` | `offset` is less than `0`. |
 | `400` | `invalid-limit` | `limit` is outside the allowed range. |
 | `401` | `unauthorized` | The caller is not authenticated. |
-| `403` | `forbidden` | The caller does not have access to the requested accounts. |
+| `403` | `forbidden` | The caller lacks the required API permissions. |
 
 ---
 
 ## Search Line Items — Supply
 
-Returns line items accessible from a supply account and its retailers, with optional filters on retailer, campaign, line item, and supply relationship.
+Returns line items accessible to the supply account for the requested retailers. You can also filter by campaign ID, line-item ID, or supply relationship.
 
 <EndpointBadge method="post">
 ```http
@@ -157,6 +166,8 @@ https://api.criteo.com/experimental/retail-media/line-items/supply-search
 
 ### Request Attributes
 
+Supply search requires a `supplyAccountId` and at least one retailer ID in `retailerIds`.
+
 | Attribute | Required | Type | Description |
 | --- | --- | --- | --- |
 | `supplyAccountId` | Yes | string | The supply account ID to search from. |
@@ -164,29 +175,29 @@ https://api.criteo.com/experimental/retail-media/line-items/supply-search
 | `relationship` | No | string | Filter by supply relationship. Accepted values: `Direct`, `PrivateMarket`, `Network`, `AnyIndirect`. When omitted, all relationships are returned. |
 | `campaignIds` | No | array of strings | Filter results to line items belonging to these campaigns. Maximum 1,000 IDs. |
 | `lineItemIds` | No | array of strings | Filter results to these specific line item IDs. Maximum 1,000 IDs. |
-| `limit` | No | integer | Maximum number of results to return per page. Maximum 10,000. |
-| `offset` | No | integer | Zero-based offset for pagination. |
 
 **Sample Request**
 
 ```json
 {
   "data": {
-    "type": "SupplySearch",
+    "type": "SearchSupplyAccountLineItemsInput",
     "attributes": {
       "supplyAccountId": "444555666",
       "retailerIds": ["12345"],
-      "relationship": "Direct",
-      "limit": 50,
-      "offset": 0
+      "relationship": "Direct"
     }
+  },
+  "meta": {
+    "limit": 50,
+    "offset": 0
   }
 }
 ```
 
 ### Response Attributes
 
-Same shape as the [demand search response](#response-attributes). The `metadata` pagination object is also included.
+The response returns a paginated `data` array of resources with type `SupplyAccountLineItem`, using the same [attributes](#response-attributes) as demand search.
 
 **Sample Response**
 
@@ -195,11 +206,11 @@ Same shape as the [demand search response](#response-attributes). The `metadata`
   "data": [
     {
       "id": "112233445566778899",
-      "type": "LineItem",
+      "type": "SupplyAccountLineItem",
       "attributes": {
         "lineItemId": "112233445566778899",
         "lineItemName": "Back-to-school display",
-        "accountId": "111222333",
+        "accountId": "444555666",
         "campaignId": "987654321",
         "retailerId": "12345",
         "lineItemType": "OnsiteDisplay",
@@ -219,7 +230,9 @@ Same shape as the [demand search response](#response-attributes). The `metadata`
       }
     }
   ],
-  "metadata": {
+  "warnings": [],
+  "errors": [],
+  "meta": {
     "count": 1,
     "limit": 50,
     "offset": 0
@@ -232,17 +245,14 @@ Same shape as the [demand search response](#response-attributes). The `metadata`
 | HTTP Status | Code | Description |
 | --- | --- | --- |
 | `400` | `missing-request-body` | The request body is missing. |
-| `400` | `missing-supply-account-id` | `supplyAccountId` is missing from the request. |
-| `400` | `invalid-supply-account-id` | `supplyAccountId` is not a valid ID. |
+| `400` | `missing-supply-account-id` | `supplyAccountId` is missing or blank. |
 | `400` | `missing-retailer-ids` | `retailerIds` is missing or empty. |
-| `400` | `invalid-retailer-id` | A retailer ID is invalid. |
 | `400` | `invalid-relationship` | `relationship` is not an accepted value. |
-| `400` | `invalid-campaign-id` | A campaign ID is invalid. |
-| `400` | `invalid-line-item-id` | A line item ID is invalid. |
 | `400` | `too-many-retailer-ids` | More than 1,000 retailer IDs were supplied. |
+| `400` | `json-serialization-error` | An ID array was set to `null`. |
 | `400` | `too-many-campaign-ids` | More than 1,000 campaign IDs were supplied. |
 | `400` | `too-many-line-item-ids` | More than 1,000 line item IDs were supplied. |
 | `400` | `invalid-offset` | `offset` is less than `0`. |
 | `400` | `invalid-limit` | `limit` is outside the allowed range. |
 | `401` | `unauthorized` | The caller is not authenticated. |
-| `403` | `forbidden` | The caller does not have access to the requested supply account. |
+| `403` | `forbidden` | The caller lacks the required API permissions. |
