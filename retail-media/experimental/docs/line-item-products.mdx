@@ -14,7 +14,7 @@ Adding products is the step that follows creating a line item with [Line Item Co
 All three endpoints use the same product resource. A product is identified by its resource `id`, its `type` is always `LineItemProduct`, and its type-specific fields are grouped under a single detail object selected by `productType`. The products returned by an add are therefore in the same shape as the products you later fetch.
 
 <Info>
-  The long-term goal is to support product operations across line item types. Adding and removing products currently supports Onsite Display Auction line items, with `productType` `DisplayProduct`. Fetching products supports both Onsite Display and Sponsored Products line items. Additional product types will be documented as support is added.
+  All three endpoints support Onsite Display Auction line items, with `productType` `DisplayProduct`, and Sponsored Products line items, with `productType` `SponsoredProduct`. The `productType` of every product you add must match the type of the target line item. Additional product types will be documented as support is added.
 </Info>
 
 ### Relationship to the current API
@@ -62,7 +62,9 @@ When you add a display product, send `displayProductDetails` as an empty object,
 
 | Field | Description |
 | --- | --- |
-| `status` | Status of the product in the Sponsored Products pool: `Active` or `Inactive`. |
+| `status` | Status of the product in the Sponsored Products pool: `Active` or `Inactive`. It is set by the client when you add the product. |
+
+When you add a sponsored product, send `sponsoredProductDetails` with the `status` you want, `Active` or `Inactive`. The status is required.
 
 ### Enum values
 
@@ -92,8 +94,10 @@ The body's `data` is an array with one product resource per product to add. At l
 | --- | --- | --- |
 | `data[].id` | Yes | ID of the product to add. It must exist in the retailer catalog of the line item's account. |
 | `data[].type` | Yes | `LineItemProduct`. |
-| `data[].attributes.productType` | Yes | Type of the product. It must match the type of the target line item. Only `DisplayProduct` is currently supported. |
-| `data[].attributes.displayProductDetails` | Yes, for `DisplayProduct` | Send an empty object, `{}`. |
+| `data[].attributes.productType` | Yes | Type of the product, `DisplayProduct` or `SponsoredProduct`. It must match the type of the target line item, and every product in a request must have the same `productType`. |
+| `data[].attributes.displayProductDetails` | Yes, for `DisplayProduct` | Send an empty object, `{}`. Rejected for a `SponsoredProduct`. |
+| `data[].attributes.sponsoredProductDetails` | Yes, for `SponsoredProduct` | Send the product's `status`. Rejected for a `DisplayProduct`. |
+| `data[].attributes.sponsoredProductDetails.status` | Yes, for `SponsoredProduct` | `Active` or `Inactive`. |
 
 A single request accepts at most 1500 distinct products, and a line item's product pool holds at most 1500 products.
 
@@ -106,10 +110,13 @@ A single request accepts at most 1500 distinct products, and a line item's produ
 - Adding a product that was previously removed from the line item returns it to the product pool.
 - Duplicate product IDs within the same request are deduplicated, ignoring case. The product is added once and returned once.
 - Products are added to the product pool only. They are not assigned to a Creative Product Collection.
+- For a Sponsored Products line item, the product takes the `status` you send. Adding a product that is already in the pool with a different `status` updates it, switching it between `Active` and `Inactive`. Adding a previously removed product returns it to the pool with the `status` you send.
+- If the same product ID appears more than once in a Sponsored Products request, every occurrence must carry the same `status`. Otherwise the request fails with `ambiguous-product-status`.
+- Sponsored products are not reviewed, so they carry no `approvalStatus`.
 
 ### Response
 
-The response's `data` lists the requested products, once each and in request order, as product resources. Approval is tracked for a line item's products as a whole, so every display product in the response carries the same `approvalStatus`.
+The response's `data` lists the requested products, once each and in request order, as product resources. Approval is tracked for a line item's display products as a whole, so every display product in the response carries the same `approvalStatus`. Each sponsored product carries its `status` instead.
 
 ### Sample Request
 
@@ -175,6 +182,72 @@ The response's `data` lists the requested products, once each and in request ord
 
 </Accordion>
 
+For a Sponsored Products line item, set `productType` to `SponsoredProduct` and send `sponsoredProductDetails` with a `status`.
+
+<Accordion title="Example request for a Sponsored Products line item">
+
+```json
+{
+  "data": [
+    {
+      "id": "sku-12345",
+      "type": "LineItemProduct",
+      "attributes": {
+        "productType": "SponsoredProduct",
+        "sponsoredProductDetails": {
+          "status": "Active"
+        }
+      }
+    },
+    {
+      "id": "sku-67890",
+      "type": "LineItemProduct",
+      "attributes": {
+        "productType": "SponsoredProduct",
+        "sponsoredProductDetails": {
+          "status": "Inactive"
+        }
+      }
+    }
+  ]
+}
+```
+
+</Accordion>
+
+<Accordion title="Example response for a Sponsored Products line item (200)">
+
+```json
+{
+  "data": [
+    {
+      "id": "sku-12345",
+      "type": "LineItemProduct",
+      "attributes": {
+        "productType": "SponsoredProduct",
+        "sponsoredProductDetails": {
+          "status": "Active"
+        }
+      }
+    },
+    {
+      "id": "sku-67890",
+      "type": "LineItemProduct",
+      "attributes": {
+        "productType": "SponsoredProduct",
+        "sponsoredProductDetails": {
+          "status": "Inactive"
+        }
+      }
+    }
+  ],
+  "warnings": [],
+  "errors": []
+}
+```
+
+</Accordion>
+
 When product IDs are not found in the catalog, the response includes one error per unknown product, and nothing is added.
 
 <Accordion title="Example error response (400)">
@@ -210,11 +283,12 @@ When product IDs are not found in the catalog, the response includes one error p
 | HTTP status | Code | Description |
 | --- | --- | --- |
 | `400` | `products-required` | No product was supplied, or a product is missing its `id`, its `attributes`, or the detail object for its `productType`. |
-| `400` | `invalid-product-details` | A product carries the detail object of the other product type, for example `sponsoredProductDetails` on a `DisplayProduct`. |
-| `400` | `invalid-product-type` | `productType` is missing, unknown, or not yet supported, or it does not match the type of the target line item. |
+| `400` | `invalid-product-details` | A product carries the detail object of the other product type, for example `sponsoredProductDetails` on a `DisplayProduct`, or a sponsored product's `status` is not `Active` or `Inactive`. |
+| `400` | `invalid-product-type` | `productType` is missing, unknown, or does not match the type of the target line item, or the products in the request do not all have the same `productType`. |
+| `400` | `ambiguous-product-status` | A product ID appears more than once in a Sponsored Products request with different `status` values. |
 | `400` | `product-invalid` | A product ID is not in the retailer catalog. One error is returned per unknown product. |
 | `400` | `products-limit-exceeded` | The request contains more than 1500 distinct products, or adding them would take the product pool over 1500 products. |
-| `400` | `unsupported-line-item-type` | The line item's buy type is not Auction, which the current implementation does not support. |
+| `400` | `unsupported-line-item-type` | The target is an Onsite Display line item whose buy type is not Auction. Sponsored Products line items are not affected. |
 | `401` | `unauthenticated` | The caller is not authenticated. |
 | `403` | `not-authorized` | The caller cannot modify the target line item, or the line item does not exist. The two cases return the same response by design, so the API does not reveal whether a line item exists. |
 | `500` | `internal-error` | The request could not be completed because of an unexpected service failure. |
@@ -248,7 +322,7 @@ Unlike the add operation, products are supplied as a flat list of IDs in `produc
 ### Behavior
 
 - Removal is a soft delete. The product's status becomes `Removed` and the line item stops promoting it. The product is not erased, and it remains in your account catalog.
-- Products are removed from both the current line item and its proposal, so a pending change set stays consistent with the live one.
+- For an Onsite Display line item, products are removed from both the current line item and its proposal, so a pending change set stays consistent with the live one. A Sponsored Products line item has no proposal, so products are removed from the line item itself.
 - The operation is idempotent. Removing a product ID that is not in the product pool, or that was already removed, succeeds, removes nothing for that ID, and is reported as a `product-already-deleted` warning. Repeating the same request has no further effect.
 - Duplicate product IDs within the same request are deduplicated, ignoring case. Each product is removed once.
 - Validation is all-or-nothing. If the request is invalid, for example because it exceeds 1500 IDs, the entire request is rejected and the product pool is left unchanged.
@@ -343,7 +417,7 @@ When one or more product IDs are not in the product pool, the response includes 
 | `200` | `product-already-deleted` | Warning. A product ID is not in the product pool, or was already removed. Nothing is removed for that ID. Previously `unmatched-product-id`. |
 | `400` | `products-required` | `productIds` is missing or empty. No products are removed. |
 | `400` | `products-limit-exceeded` | More than 1500 distinct product IDs were supplied. No products are removed. |
-| `400` | `unsupported-line-item-type` | The line item's buy type is not Auction, which the current implementation does not support. |
+| `400` | `unsupported-line-item-type` | The target is an Onsite Display line item whose buy type is not Auction. Sponsored Products line items are not affected. |
 | `401` | `unauthenticated` | The caller is not authenticated. |
 | `403` | `not-authorized` | The caller cannot modify the target line item, or the line item does not exist. The two cases return the same response by design, so the API does not reveal whether a line item exists. |
 | `500` | `internal-error` | The request could not be completed because of an unexpected service failure. |
