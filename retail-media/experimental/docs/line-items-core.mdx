@@ -213,14 +213,14 @@ https://api.criteo.com/experimental/retail-media/line-items
 | `campaignId` | Yes | External ID of the existing campaign that owns the line item. Its type must match `lineItemType`. |
 | `defaultBid` | No | The default adaptive bid before targeting multipliers, in the line item's currency. Must be greater than `0` and less than `10000000000`. Omit or set to `null` to leave the bid unset. |
 | `serveToOptOutUser` | No | Whether ads can serve to users who opted out of personalization. |
-| `onsiteDisplayDetails` | No | `OnsiteDisplay` only. Onsite Display settings; omitted settings take their defaults. Must be omitted when `lineItemType` is `SponsoredProduct`. |
+| `onsiteDisplayDetails` | No | `OnsiteDisplay` only. Onsite Display settings; omitted settings take their defaults. Not part of the `SponsoredProduct` request, and ignored if sent. |
 | `onsiteDisplayDetails.onsiteDisplayBuyType` | Yes, with `onsiteDisplayDetails` | `OnsiteDisplay` only. Buy type of the line item. Must match the buy type of the campaign. Only `Auction` is supported. |
 | `onsiteDisplayDetails.isPaused` | No | `OnsiteDisplay` only. Whether the line item is created paused. Defaults to `false`. |
 | `onsiteDisplayDetails.auctionDetails.isDynamicMatch` | No | `OnsiteDisplay` Auction only. Determines whether to replace manual SKU curation by serving only products relevant to the page context. |
 
 The resource `type` is `LineItem`. Do not send response-only fields such as `lineItemId`, `type`, `budgetStatus`, or `effectiveFlightDates` inside `attributes`.
 
-A missing `lineItemType`, a value other than `SponsoredProduct` or `OnsiteDisplay` (including `Unknown`), or a value that conflicts with the campaign's type is rejected with `400` before anything is created.
+A missing `lineItemType`, or a value other than `SponsoredProduct` or `OnsiteDisplay` (including `Unknown`), is rejected with `400` when the request is read, without an error code. A value that differs from the campaign's type is rejected with `line-item-type-mismatch`. Nothing is created in either case.
 
 **Sample Request**
 
@@ -315,12 +315,11 @@ All attributes below are nested under `data.attributes`. The response includes t
 
 | HTTP status | Code | Description |
 | --- | --- | --- |
-| `400` | `missing-line-item-type` | `lineItemType` was omitted. |
 | `400` | `line-item-type-mismatch` | `lineItemType` does not match the type of the campaign. |
 | `400` | `missing-buy-type` | `onsiteDisplayDetails` was sent without `onsiteDisplayBuyType`. |
 | `400` | `unsupported-buy-type` | `onsiteDisplayBuyType` is `PreferredDeals` or `Sponsorship`, which are not supported. |
 | `400` | `buy-type-mismatch` | `onsiteDisplayBuyType` does not match the buy type of the campaign. |
-| `400` | `invalid-line-item-attributes` | The type-specific attributes do not match the declared type, campaign or buy type: `onsiteDisplayDetails` is present for a `SponsoredProduct` line item, or auction attributes were supplied for a non-auction campaign. |
+| `400` | `invalid-line-item-attributes` | The type-specific attributes do not match the campaign or buy type, for example auction attributes supplied for a non-auction campaign. |
 | `400` | `invalid-name` | The name is blank or outside the supported length. |
 | `400` | `invalid-campaign-schedule` | The campaign has no schedule from which the API can derive the line item's flight dates. |
 | `400` | `invalid-retailer-id` | The retailer ID is improperly formatted or, when the campaign specifies a retailer, does not match it. |
@@ -362,13 +361,13 @@ https://api.criteo.com/experimental/retail-media/line-items/{line-item-id}
 | `isPaused` | Set to `true` to pause the line item or `false` to unpause it. |
 | `defaultBid` | The default adaptive bid before targeting multipliers, in the line item's currency. Must be greater than `0` and less than `10000000000`. Omit or set to `null` to leave the bid unchanged. |
 | `serveToOptOutUser` | Whether ads can serve to users who opted out of personalization. |
-| `onsiteDisplayDetails` | `OnsiteDisplay` only. Onsite Display settings to change; omit it to leave them unchanged. Must be omitted when `lineItemType` is `SponsoredProduct`. |
+| `onsiteDisplayDetails` | `OnsiteDisplay` only. Onsite Display settings to change; omit it to leave them unchanged. Not part of the `SponsoredProduct` request, and ignored if sent. |
 | `onsiteDisplayDetails.onsiteDisplayBuyType` | `OnsiteDisplay` only. Required when you send `onsiteDisplayDetails`. Must match the current buy type of the line item, which cannot be changed. Only `Auction` is supported. |
 | `onsiteDisplayDetails.auctionDetails.isDynamicMatch` | `OnsiteDisplay` Auction only. Determines whether to replace manual SKU curation by serving only products relevant to the page context. |
 
 The resource `type` is `LineItem`. Do not send response-only fields such as `lineItemId`, `type`, `budgetStatus`, or `effectiveFlightDates` inside `attributes`.
 
-A missing `lineItemType`, a value other than `SponsoredProduct` or `OnsiteDisplay` (including `Unknown`), or a value that differs from the line item's existing type is rejected with `400` before anything is written.
+A missing `lineItemType`, or a value other than `SponsoredProduct` or `OnsiteDisplay` (including `Unknown`), is rejected with `400` when the request is read, without an error code. A value that differs from the line item's existing type is rejected with `line-item-type-mismatch`. Nothing is written in either case.
 
 **Sample Request**
 
@@ -452,12 +451,11 @@ The response attributes are the same as for [Create](#create-a-line-item-core).
 | --- | --- | --- |
 | `400` | `invalid-name` | The name is blank or outside the supported length. |
 | `400` | `duplicate-name` | A line item with the same name already exists under the campaign. |
-| `400` | `missing-line-item-type` | `lineItemType` was omitted. |
 | `400` | `line-item-type-mismatch` | `lineItemType` does not match the line item's existing type. |
 | `400` | `missing-buy-type` | `onsiteDisplayDetails` was sent without `onsiteDisplayBuyType`. |
 | `400` | `unsupported-buy-type` | `onsiteDisplayBuyType` is `PreferredDeals` or `Sponsorship`, which are not supported. |
 | `400` | `buy-type-mismatch` | `onsiteDisplayBuyType` does not match the line item's existing buy type. |
-| `400` | `invalid-line-item-attributes` | The type-specific attributes do not match the declared type, the line item's campaign, or its buy type, for example `onsiteDisplayDetails` sent for a `SponsoredProduct` line item. |
+| `400` | `invalid-line-item-attributes` | The type-specific attributes do not match the line item's campaign or buy type, for example auction attributes supplied for a non-auction line item. |
 | `400` | `invalid-dynamic-match` | `isDynamicMatch` cannot be changed once the line item is approved, or set to `false` once set to `true`. |
 | `400` | `invalid-default-bid` | `defaultBid` is less than or equal to `0`, or greater than or equal to `10000000000`. |
 | `400` | `unsupported-line-item-type` | `defaultBid` was supplied for a line item type other than Onsite Display Auction or Sponsored Products Auction. |
