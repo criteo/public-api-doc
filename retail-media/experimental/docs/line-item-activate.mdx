@@ -1,0 +1,116 @@
+---
+title: Line Item Activate
+description: Automatically approve an Onsite Display Auction line item's proposed configuration.
+---
+
+import { EndpointBadge } from "/snippets/EndpointBadge.jsx";
+
+## Overview
+
+Use the line item activate endpoint to automatically approve proposed changes to an Onsite Display Auction line item and apply the updated configuration.
+
+Activation approves reviewable properties, including keywords, categories, products, and creatives. Properties awaiting review are approved, and changes that have not yet been submitted are automatically approved. A separate call to [Line Item Submit](/retail-media/experimental/docs/line-item-submit) is not required before activation.
+
+The caller must have permission to view the line item and permission to approve line items on the supply account associated with the retailer.
+
+Only Onsite Display Auction line items are supported. Sponsored Products, Preferred Deals, and Sponsorship line items cannot be activated through this endpoint.
+
+Repeating activation on an already-activated line item succeeds with no additional effect.
+
+## Endpoint
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/line-items/{line-item-id}/activate` | Automatically approve proposed changes and apply the updated configuration. |
+
+## Activate a Line Item
+
+Automatically approves the line item's proposed changes and applies the updated configuration.
+
+<EndpointBadge method="post">
+```http
+https://api.criteo.com/experimental/retail-media/line-items/{line-item-id}/activate
+```
+</EndpointBadge>
+
+### Path Parameters
+
+| Parameter | Description |
+| --- | --- |
+| `line-item-id` | The unique identifier of the line item to activate. |
+
+### Request Attributes
+
+No request body is required.
+
+**Sample Request**
+
+```bash
+curl -L -X POST \
+  'https://api.criteo.com/experimental/retail-media/line-items/99001/activate' \
+  -H 'Accept: application/json' \
+  -H 'Authorization: Bearer <MY_ACCESS_TOKEN>'
+```
+
+### Response
+
+Returns `200 OK` with the standard Criteo outcome envelope. There is no `data` object.
+
+| Attribute | Description |
+| --- | --- |
+| `warnings` | Non-fatal issues encountered during activation, if any. Warnings do not prevent activation. Empty when there are no warnings. |
+| `errors` | Errors encountered while processing the request. Each error includes a `type`, `code`, `title`, and an optional `detail` that provides additional information. |
+
+**Sample Response** — `200 OK`
+
+```json
+{
+  "warnings": [],
+  "errors": []
+}
+```
+
+### Errors
+
+Activation checks the line item's configuration before approving changes. Blocking configuration errors return `400 Bad Request`.
+
+| HTTP Status | Code | Description |
+| --- | --- | --- |
+| `400` | `unsupported-campaign-type` | The line item's campaign type is not Onsite Display. |
+| `400` | `unsupported-buy-type` | The Onsite Display line item's buy type is not Auction. |
+| `400` | `line-item-activate-backend-not-implemented` | Activation is not currently supported for this line item. |
+| `400` | `line-item-is-missing-start-date` | The line item has no start date. |
+| `400` | `line-item-is-missing-end-date` | The line item has no end date. |
+| `400` | `line-item-end-date-is-before-start-date` | The end date is before the start date. |
+| `400` | `line-item-has-no-products` | The line item has no products. |
+| `400` | `line-item-has-no-keywords-selected` | The line item uses Manual Targeting and has no keywords selected, but keywords are required for its configuration. |
+| `400` | `line-item-does-not-target-any-pages` | The line item targets no page types. |
+| `400` | `line-item-is-missing-categories` | The line item uses Manual Targeting and has no categories selected, but categories are required for the selected page types. |
+| `400` | `line-item-has-no-creatives` | The line item has no creatives. |
+| `400` | `line-item-has-no-valid-creatives` | All creatives failed their validation rules. |
+| `400` | `line-item-has-no-compatible-creatives` | None of the line item's creatives are compatible with the selected page types. |
+| `400` | `creative-is-not-compatible-with-any-selected-page-type` | A creative is not compatible with any selected page type. |
+| `400` | `creative-has-too-few-buttons` | A creative on a line item using Manual Targeting has fewer valid buttons than its template requires. |
+| `400` | `creative-has-too-many-buttons` | A creative on a line item using Manual Targeting has more valid buttons than its template allows. |
+| `400` | `line-item-cannot-serve` | The line item cannot be activated, but no specific blocking configuration error was available. |
+| `403` | `not-authorized` | The caller lacks approval permission on the retailer's supply account, or the line item ID is invalid, does not exist, or is inaccessible. |
+| `500` | `unexpected-error` | An unexpected error occurred while activating the line item. |
+
+Validation codes may evolve as rules are added or updated. Handle unknown codes using the HTTP status and error `type`, and use `title` and optional `detail` to explain the issue.
+
+**Sample Error Response** — `400 Bad Request`
+
+```json
+{
+  "warnings": [],
+  "errors": [
+    {
+      "traceId": "123",
+      "type": "validation",
+      "code": "line-item-has-no-creatives",
+      "instance": "/experimental/retail-media/line-items/99003/activate",
+      "title": "Missing creatives"
+    }
+  ]
+}
+```

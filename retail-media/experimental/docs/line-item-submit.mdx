@@ -6,11 +6,12 @@ description: Submit a line item for retailers to review the fields that require 
 import { EndpointBadge } from "/snippets/EndpointBadge.jsx";
 
 ## Overview
-Line item submission is a required step for activation that sends a configured line item for Retailer review.
+
+Line item submission sends a configured line item for Retailer review.
 
 Onsite Display line items have various fields that require a Retailer's approval before they are eligible to deliver ads.
 These fields include newly added keywords, categories, products, and creatives. 
-Use the line item submit endpoint to submit reviewable changes made to the specified Retailer to review in the Line Item Review Center (LIRC).  
+Use the line item submit endpoint to send these changes for review in the Line Item Review Center (LIRC). A successful submission notifies the Retailer that the line item is ready for review.
 
 Once the line item is submitted, reviewable configuration will have a status of: 
 
@@ -20,7 +21,7 @@ Once the retailer has reviewed the line item, the line item's configured setting
 
 `Approved` or `Rejected`
 
-Submission is allowed once the line item has the minimum required setup: at least one product, one creative, and one page type. 
+Only Onsite Display Auction line items are supported. Sponsored Products, Preferred Deals, and Sponsorship line items cannot be submitted through this endpoint. Submission is allowed once the proposed configuration passes the [submitability checks](#errors).
 
 After approval is received from the Retailer, if you've selected a date in the future, your line item will save and be scheduled to serve ads. On the selected date it will automatically become active and start delivering ads.
 
@@ -32,16 +33,16 @@ Submits a line item's reviewable configuration to be reviewed by the specified R
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `POST` | `line-items/{lineItemId}/submit` | Submit a line-item for Retailer review. |
+| `POST` | `/line-items/{line-item-id}/submit` | Submit a line-item for Retailer review. |
 
 
 ## Submit a Line Item
 
-Submits a line-item's reviewable configuration for the Retailer to approve or reject.
+Submits a line-item's reviewable configuration for the Retailer to approve or reject. A successful submission notifies the Retailer that the line item is ready for review.
 
 <EndpointBadge method="post">
 ```http
-https://api.criteo.com/experimental/retail-media/line-items/{lineItemId}/submit
+https://api.criteo.com/experimental/retail-media/line-items/{line-item-id}/submit
 ```
 </EndpointBadge>
 
@@ -74,8 +75,28 @@ Returns 204 with no response body
 
 ### Errors
 
+Submission checks the line item's proposed configuration before sending reviewable changes for Retailer review. Blocking configuration errors return `400 Bad Request`.
+
 | HTTP Status | Code | Description |
 | --- | --- | --- |
-| `400` | `invalid-line-item-type` | Line item type is not supported for onsite display line item approval |
-| `400` | `incomplete-configuration` | Line item is not fully formed and cannot be submitted for review |
-| `403` | `forbidden` | The caller cannot submit this line item. |
+| `400` | `unsupported-campaign-type` | The line item's campaign type is not Onsite Display. |
+| `400` | `unsupported-buy-type` | The Onsite Display line item's buy type is not Auction. |
+| `400` | `line-item-submit-backend-not-implemented` | Submission is not currently supported for this line item. |
+| `400` | `line-item-is-missing-start-date` | The line item has no start date. |
+| `400` | `line-item-is-missing-end-date` | The line item has no end date. |
+| `400` | `line-item-end-date-is-before-start-date` | The end date is before the start date. |
+| `400` | `line-item-has-no-products` | The line item has no products. |
+| `400` | `line-item-has-no-keywords-selected` | The line item uses Manual Targeting and has no keywords selected, but keywords are required for its configuration. |
+| `400` | `line-item-does-not-target-any-pages` | The line item targets no page types. |
+| `400` | `line-item-is-missing-categories` | The line item uses Manual Targeting and has no categories selected, but categories are required for the selected page types. |
+| `400` | `line-item-has-no-creatives` | The line item has no creatives. |
+| `400` | `line-item-has-no-valid-creatives` | All creatives failed their validation rules. |
+| `400` | `line-item-has-no-compatible-creatives` | None of the line item's creatives are compatible with the selected page types. |
+| `400` | `creative-is-not-compatible-with-any-selected-page-type` | A creative is not compatible with any selected page type. |
+| `400` | `creative-has-too-few-buttons` | A creative on a line item using Manual Targeting has fewer valid buttons than its template requires. |
+| `400` | `creative-has-too-many-buttons` | A creative on a line item using Manual Targeting has more valid buttons than its template allows. |
+| `400` | `line-item-cannot-serve` | The line item cannot be submitted, but no specific blocking configuration error was available. |
+| `403` | `not-authorized` | The caller lacks permission to edit line items on the line item's account, or the line item ID is invalid, does not exist, or is inaccessible. |
+| `500` | `unexpected-error` | An unexpected error occurred while submitting the line item. |
+
+Validation codes may evolve as rules are added or updated. Handle unknown codes using the HTTP status and error `type`, and use `title` and optional `detail` to explain the issue.
