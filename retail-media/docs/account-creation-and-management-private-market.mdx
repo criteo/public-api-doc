@@ -15,7 +15,7 @@ Account creation endpoints enable private market retailers to create demand bran
 
 ## Prerequisites
 
-- Authenticated as a supply (retailer) account with `retail-media:manage_accounts` scope
+- Authenticated with your Admin app token — see [Grant Consent Programmatically](/retail-media/docs/private-market-programmatic-consent-granting). Scopes: `RetailMedia_Accounts_Read` for steps 1 and 2, `RetailMedia_Accounts_Manage` for steps 3 to 5 — see [App Scopes](/retail-media/docs/app-scopes)
 - Parent supply account ID (`parentAccountId`)
 - Brand IDs or seller IDs to associate with new accounts
 
@@ -80,7 +80,7 @@ curl "https://api.criteo.com/2026-07/retail-media/accounts?pageIndex=0&pageSize=
 
 [→ `GET /retail-media/account-management/accounts/{parentAccountId}/private-market-child-accounts`](/retail-media/v2026.07/reference/account-management/2026-07retail-mediaaccount-managementaccounts-private-market-child-accounts)
 
-Returns all private market child accounts (brand or seller) under a supply account. Results are paginated via `offset` and `limit` (defaults: `0` and `500`).
+Returns all private market child accounts (brand or seller) under a supply account. Results are paginated via `offset` and `limit` (defaults: `0` and `25`). `limit` accepts 1 to 500.
 
 ```bash
 curl "https://api.criteo.com/2026-07/retail-media/account-management/accounts/425730879617900544/private-market-child-accounts?offset=0&limit=25" \
@@ -107,7 +107,7 @@ curl -X POST "https://api.criteo.com/2026-07/retail-media/account-management/acc
         "name": "Demand Brand Account US",
         "companyName": "Brand ABC Corp.",
         "onBehalfCompanyName": "Brand ABC Corp.",
-        "brands": ["2151767311"]
+        "brands": [2151767311]
       }
     }
   }'
@@ -153,7 +153,7 @@ curl -X POST "https://api.criteo.com/2026-07/retail-media/account-management/acc
         "sellers": [
           {
             "sellerId": "62a0871ffad67c541xxxxxxxxx",
-            "retailerId": "1141"
+            "retailerId": 1141
           }
         ]
       }
@@ -177,7 +177,7 @@ curl -X POST "https://api.criteo.com/2026-07/retail-media/account-management/acc
     "data": {
       "type": "MapBrandstoDemandAccount",
       "attributes": {
-        "brandIds": ["2151768660"]
+        "brandIds": [2151768660]
       }
     }
   }'
@@ -197,7 +197,7 @@ curl -X POST "https://api.criteo.com/2026-07/retail-media/account-management/acc
     "data": {
       "type": "RemoveBrandfromDemandAccount",
       "attributes": {
-        "brandIds": ["2151768660"]
+        "brandIds": [2151768660]
       }
     }
   }'
@@ -221,14 +221,14 @@ curl -X PUT "https://api.criteo.com/2026-07/retail-media/account-management/acco
         "type": "MapSellertoAccount",
         "attributes": {
           "sellerId": "5ed6ad7b0b2a9xxxxxxxxxxx",
-          "retailerId": "1141"
+          "retailerId": 1141
         }
       },
       {
         "type": "MapSellertoAccount",
         "attributes": {
           "sellerId": "640a20bbc63745xxxxxxxxxxx",
-          "retailerId": "1141"
+          "retailerId": 1141
         }
       }
     ]
@@ -239,4 +239,4 @@ curl -X PUT "https://api.criteo.com/2026-07/retail-media/account-management/acco
 
 ## Verify
 
-Account creation (step 3) returns `HTTP 201` with the new account's `id` in `data.id`. Brand/seller mapping calls (steps 4–5) return `HTTP 200` with the updated list of associated IDs in `data.attributes`. Confirm the account appears in the child accounts list (step 2) after creation.
+Account creation (step 3) returns `HTTP 201` with the new account's `id` in `data.id`. Brand add and remove calls (step 4) return `HTTP 200` with `data.attributes.brandIds`. The seller `PUT` (step 5) returns `HTTP 200` with a `data[]` array; each item's `attributes` holds a `retailerId` and a `sellerId`. Confirm the account appears in the child accounts list (step 2) after creation.

@@ -25,7 +25,7 @@ This guide covers creating and updating a Sponsored Products auction line item u
 
 [→ `POST /retail-media/campaigns/{campaign-id}/auction-line-items`](/retail-media/experimental/reference/campaign/experimentalretail-mediacampaigns-auction-line-items)
 
-Provide `name`, `campaignId`, `targetRetailerId`, `startDate`, `bidStrategy`, `optimizationStrategy`, and `targetBid`. `campaignId` and `targetRetailerId` are immutable after creation.
+Provide `name`, `targetRetailerId`, `startDate`, `bidStrategy`, `optimizationStrategy`, and `targetBid`. The campaign ID goes in the URL only. The campaign and `targetRetailerId` are immutable after creation.
 
 ```bash
 curl -X POST "https://api.criteo.com/experimental/retail-media/campaigns/987654321/auction-line-items" \
@@ -36,7 +36,6 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/campaigns/9876543
       "type": "SponsoredProductsLineItem",
       "attributes": {
         "name": "Back-to-school SP — Search",
-        "campaignId": "987654321",
         "targetRetailerId": "1141",
         "startDate": "2026-11-02T00:00:00Z",
         "bidStrategy": "manual",
@@ -61,13 +60,13 @@ PUT is a full replace — include every writable field or it will be set to `nul
 
 ### 3. Set status
 
-A line item's `status` can only be set to `active` or `paused` by API. Other status values (`draft`, `scheduled`, `ended`, `archived`) are applied automatically based on dates and budget conditions.
+A line item's `status` can be set to `active`, `paused`, or `draft` by API. Other status values (`scheduled`, `ended`, `archived`, `budgetHit`, `noFunds`) are applied automatically based on dates and budget conditions.
 
 ---
 
 ## Verify
 
-A successful create returns HTTP `200` with the new `lineItemId` in `data.id`. Confirm `data.attributes.status` is either `draft` (future start date) or `active` (start date in the past). If the line item shows `draft` unexpectedly, check that `targetBid` meets the catalog `minBid` for all products.
+A successful create returns HTTP `201` with the new `lineItemId` in `data.id` (an update with `PUT` returns `200`). Confirm `data.attributes.status` is either `scheduled` (future start date) or `active` (start date in the past). If the line item does not reach `active` once its start date has passed, check that `targetBid` meets the catalog `minBid` for all products.
 
 ---
 
@@ -75,11 +74,11 @@ A successful create returns HTTP `200` with the new `lineItemId` in `data.id`. C
 
 | Limit | Value |
 |---|---|
-| `campaignId`, `targetRetailerId` | Immutable after creation |
+| Campaign ID (URL), `targetRetailerId` | Immutable after creation |
 | `optimizationStrategy` | `conversion` (default), `revenue`, `clicks` |
 | `maxBid` | Always enforced — overrides keyword-level bids; not applicable for `clicks` strategy |
 | `targetBid` | Must meet `minBid` for all products in the line item |
 | `endDate` | Nullable — omit or set to `null` for indefinite serving |
 | Date format | `yyyy-MM-ddTHH:mm:ss±hh:mm` (timezone offset supported); defaults to UTC if omitted |
-| `status` user-settable | `active` or `paused` only; other values are auto-managed |
+| `status` user-settable | `active`, `paused`, or `draft`; other values (`scheduled`, `ended`, `archived`, `budgetHit`, `noFunds`) are auto-managed |
 | Keyword auto-approval | Already in keyword model → auto-approved; competitor brand name → auto-rejected; unknown → manual review |
