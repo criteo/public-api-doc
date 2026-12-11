@@ -1,0 +1,76 @@
+---
+title: Adjust Bids and Budgets
+description: How to check minimum bids, apply bid multipliers per page type, and temporarily override campaign or line item budgets.
+---
+
+Once a Sponsored Products line item is live, you can fine-tune how it spends without changing its base settings: respect the retailer's minimum bids, raise or lower bids on specific page types, and spend more or less than the usual budget for a given period. By the end of this guide, you will have bids and budget overrides set on a line item or campaign.
+
+## Prerequisites
+
+- **Auth scope**: `RetailMedia_Campaign_Read` to read; `RetailMedia_Campaign_Manage` to update — see [App Scopes](/retail-media/docs/app-scopes)
+- **Line item ID** of a Sponsored Products line item, or **campaign ID** for campaign-level budget overrides
+- **Retailer ID** and the SKU IDs the line item promotes — see [Manage Promoted Products](/retail-media/docs/manage-promoted-products)
+
+## Steps
+
+### 1. Check the minimum bids
+
+[→ `POST /retail-media/retailers/{retailerId}/cpc-min-bids`](/retail-media/v2026.07/reference/catalog-&-retailer-planning/2026-07retail-mediaretailers-cpc-min-bids)
+
+Pass the promoted SKUs in `skuIds`. The response gives the minimum bid for each SKU and an overall minimum bid for the list. Keep the line item's target and maximum bids at or above the overall minimum, or it does not deliver. Change those bids with [Update Campaigns and Line Items](/retail-media/docs/update-campaigns-line-items).
+
+---
+
+### 2. Set bid multipliers per page type
+
+[→ `GET /retail-media/line-items/{line-item-id}/bid-multipliers`](/retail-media/v2026.07/reference/line-items/2026-07retail-medialine-items-bid-multipliers)
+
+Returns the current multiplier for each page type (`search`, `home`, `category`, `productDetail`, `checkout`, and others).
+
+[→ `PUT /retail-media/line-items/{line-item-id}/bid-multipliers`](/retail-media/v2026.07/reference/line-items/2026-07retail-medialine-items-bid-multipliers-1)
+
+A multiplier scales the line item's bid on that page type: `1.0` keeps the bid unchanged, `1.5` raises it by 50%, `0.5` halves it. Multipliers apply only to page types enabled for the line item.
+
+---
+
+### 3. Override budgets for a period
+
+[→ `PUT /retail-media/line-items/{lineItemId}/line-item-budget-overrides`](/retail-media/v2026.07/reference/line-items/2026-07retail-medialine-items-line-item-budget-overrides-1)
+
+[→ `PUT /retail-media/campaigns/{campaignId}/campaign-budget-overrides`](/retail-media/v2026.07/reference/campaigns/2026-07retail-mediacampaigns-campaign-budget-overrides-1)
+
+Each call takes two arrays, in chronological order: monthly overrides (`startMonth` as `yyyy-MM`, `duration` in months such as `"1M"`, `maxMonthlySpend`) and daily overrides (`startDate` as `yyyy-MM-dd`, `duration` in days such as `"7D"`, `maxDailySpend`). When you omit a start, the override starts right after the previous one in the list.
+
+```bash
+curl -X PUT "https://api.criteo.com/2026-07/retail-media/line-items/112233445566778899/line-item-budget-overrides" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "type": "LineItemBudgetOverrides",
+      "attributes": {
+        "monthlyLineItemBudgetOverrides": [
+          { "startMonth": "2026-11", "duration": "2M", "maxMonthlySpend": 8000 }
+        ],
+        "dailyLineItemBudgetOverrides": [
+          { "startDate": "2026-11-27", "duration": "4D", "maxDailySpend": 600 }
+        ]
+      }
+    }
+  }'
+```
+
+<Warning>
+  The `PUT` call replaces all existing overrides. To add one override, first read the current list with [→ `GET /retail-media/line-items/{lineItemId}/line-item-budget-overrides`](/retail-media/v2026.07/reference/line-items/2026-07retail-medialine-items-line-item-budget-overrides) or [→ `GET /retail-media/campaigns/{campaignId}/campaign-budget-overrides`](/retail-media/v2026.07/reference/campaigns/2026-07retail-mediacampaigns-campaign-budget-overrides), then send the full list.
+</Warning>
+
+## Verify
+
+The override update returns HTTP `201`. Read the overrides back: each one has a computed `status` of `Upcoming`, `Active`, or `Expired`. For bid multipliers, the `GET` call returns the values you set.
+
+## Constraints
+
+| Limit | Value |
+| --- | --- |
+| Override `duration` | Ends with `M` (monthly) or `D` (daily) |
+| Override order | Chronological within each array |

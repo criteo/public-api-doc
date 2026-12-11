@@ -1,0 +1,80 @@
+---
+title: Create Creatives
+description: How to build a creative from a retailer template, upload its images, and update it.
+---
+
+A creative is built from a retailer's template: the template defines the variables to fill (texts, images, colors, links, options, videos), and the creative holds your values for them. By the end of this guide, you will have a creative ID you can attach to a preferred line item through its `creativeId`.
+
+## Prerequisites
+
+- **Auth scope**: `RetailMedia_Campaign_Read` to read templates and creatives; `RetailMedia_Campaign_Manage` to upload assets and create or update creatives — see [App Scopes](/retail-media/docs/app-scopes)
+- **Account ID** (`account-id`): the account that owns the creative
+- **Retailer ID** (`retailer-id`): the retailer the creative runs on — obtained from [Discover Retailers and Pages](/retail-media/docs/retailer-search)
+- The image files your template needs (JPEG, PNG, or GIF)
+
+## Steps
+
+### 1. Pick a template
+
+[→ `GET /retail-media/retailers/{retailer-id}/templates`](/retail-media/v2026.07/reference/creatives-&-assets/2026-07retail-mediaretailers-templates)
+
+Lists the retailer's templates. `creativeFormat` tells you which kind of creative each template builds. Get the full definition of the one you choose with [→ `GET /retail-media/retailers/{retailer-id}/templates/{template-id}`](/retail-media/v2026.07/reference/creatives-&-assets/2026-07retail-mediaretailers-templates-1).
+
+In the template, `sections[].templateVariables[]` lists every variable with its `id`, its `type` (`Text`, `Choice`, `Color`, `Files`, `Hyperlink`, or `Video`), and whether it is `required`. Note the `id` of each variable you will fill.
+
+---
+
+### 2. Upload the images
+
+[→ `POST /retail-media/assets`](/retail-media/v2026.07/reference/creatives-&-assets/2026-07retail-mediaassets)
+
+Send each image as `multipart/form-data` in the `AssetFile` field. Save the asset `id` from the response: `Files` variables reference images by asset ID.
+
+---
+
+### 3. Create the creative
+
+[→ `POST /retail-media/accounts/{account-id}/creatives`](/retail-media/v2026.07/reference/creatives-&-assets/2026-07retail-mediaaccounts-creatives-1)
+
+Provide `name`, `retailerId`, `templateId`, and one entry in `templateVariableValues` per variable you fill. Each entry has the variable `id` and the value object that matches its type: `textVariableValue`, `filesVariableValue` (`assetIds`), `colorVariableValue` (HEX `color`), `hyperlinkVariableValue` (`url`), `choiceVariableValue` (`chosenOptions`), or `videoVariableValue`. Set `brandId` to associate the creative with a brand.
+
+<Note>The creative body is not wrapped in `data` / `attributes`: send the fields at the top level.</Note>
+
+```bash
+curl -X POST "https://api.criteo.com/2026-07/retail-media/accounts/4567891234567891/creatives" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Summer banner",
+    "retailerId": 1234,
+    "templateId": 56,
+    "templateVariableValues": [
+      { "id": "headline", "textVariableValue": { "text": "Summer deals" } },
+      { "id": "background", "filesVariableValue": { "assetIds": ["987654"] } },
+      { "id": "landing", "hyperlinkVariableValue": { "url": "https://www.example.com/summer" } }
+    ]
+  }'
+```
+
+Save `data.id` from the `201` response: this is the creative ID.
+
+---
+
+### 4. Find and update creatives
+
+[→ `GET /retail-media/accounts/{account-id}/creatives`](/retail-media/v2026.07/reference/creatives-&-assets/2026-07retail-mediaaccounts-creatives) lists the account's creatives. [→ `POST /retail-media/accounts/{account-id}/creatives/search`](/retail-media/v2026.07/reference/creatives-&-assets/2026-07retail-mediaaccounts-creativessearch) filters them with the `creative-ids` query parameter, and [→ `GET /retail-media/accounts/{account-id}/creatives/{creative-id}`](/retail-media/v2026.07/reference/creatives-&-assets/2026-07retail-mediaaccounts-creatives-2) returns one creative.
+
+[→ `PUT /retail-media/accounts/{account-id}/creatives/{creative-id}`](/retail-media/v2026.07/reference/creatives-&-assets/2026-07retail-mediaaccounts-creatives-3)
+
+Updating a creative replaces it: send the full body, including every `templateVariableValues` entry you want to keep — see [PATCH / Write Semantics](/retail-media/docs/patch-write-semantics).
+
+## Verify
+
+Creating or updating a creative returns HTTP `201` with the creative in `data`. Read it back with the get-by-ID call and check that each required template variable has a value.
+
+## Constraints
+
+| Limit | Value |
+| --- | --- |
+| Asset file size | 25 MB maximum; empty files are rejected |
+| Asset formats | JPEG, PNG, GIF |

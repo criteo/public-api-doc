@@ -1,0 +1,94 @@
+---
+title: Fund and Manage Balances (Private Market)
+sidebarTitle: Manage Balances
+description: How Private Market retailers create balances for their accounts, add funds, change dates, and track balance history.
+---
+
+A balance holds the funds campaigns spend from. As a Private Market retailer, you create and manage balances for the accounts you operate, then link campaigns to them. By the end of this guide, you will have a funded balance linked to a campaign, and know how to top it up and audit its changes.
+
+<Note>
+  Balances created through the API are billed by the retailer (`privateMarketBillingType: billByRetailer`). Only these balances can be modified through the API: balances created in Commerce Max (`billByCriteo`) can only be edited in the UI.
+</Note>
+
+## Prerequisites
+
+- **Auth scope**: `RetailMedia_Balance_Manage` to create and change balances; `RetailMedia_Balance_Read` to read them and their history; `RetailMedia_Campaign_Manage` to link campaigns — see [App Scopes](/retail-media/docs/app-scopes)
+- **Account ID** (`account-id`): the Private Market account that owns the balance — see [Account Creation and Management](/retail-media/docs/account-creation-and-management-private-market)
+- **Campaign IDs** to fund, for step 2
+
+## Steps
+
+### 1. Create the balance
+
+[→ `POST /retail-media/accounts/{account-id}/balances`](/retail-media/v2026.07/reference/balances-&-billing/2026-07retail-mediaaccounts-balances)
+
+Provide `name`, `spendType` (`Onsite`, `Offsite`, or `OffsiteAwareness`), and `startDate` (`YYYY-MM-DD`). Set `deposited` to the amount of funds, in the account's currency. Optional: `endDate`, `retailerPoNumber`, `memo`.
+
+```bash
+curl -X POST "https://api.criteo.com/2026-07/retail-media/accounts/4567891234567891/balances" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "type": "RetailMediaBalanceCreation",
+      "attributes": {
+        "name": "Q1 2027 onsite",
+        "spendType": "Onsite",
+        "deposited": 25000,
+        "startDate": "2027-01-01",
+        "endDate": "2027-03-31",
+        "retailerPoNumber": "PO-2027-001"
+      }
+    }
+  }'
+```
+
+Save `data.id` from the `201` response: this is the `balance-id`.
+
+---
+
+### 2. Link campaigns
+
+[→ `POST /retail-media/balances/{balanceId}/campaigns/append`](/retail-media/v2026.07/reference/campaigns/2026-07retail-mediabalances-campaignsappend)
+
+Pass the campaign IDs in `ids`. To unlink campaigns, use [→ `POST /retail-media/balances/{balanceId}/campaigns/delete`](/retail-media/v2026.07/reference/campaigns/2026-07retail-mediabalances-campaignsdelete). List the linked campaigns with [→ `GET /retail-media/balances/{balance-id}/campaigns`](/retail-media/v2026.07/reference/balances-&-billing/2026-07retail-mediabalances-campaigns).
+
+---
+
+### 3. Add funds or change dates
+
+[→ `POST /retail-media/accounts/{account-id}/balances/{balance-id}/add-funds`](/retail-media/v2026.07/reference/balances-&-billing/2026-07retail-mediaaccounts-balances-add-funds)
+
+`deltaAmount` is added to the deposited amount. A negative value decreases it. Add a `retailerPoNumber` and `memo` to keep track of the change.
+
+[→ `POST /retail-media/accounts/{account-id}/balances/{balance-id}/change-dates`](/retail-media/v2026.07/reference/balances-&-billing/2026-07retail-mediaaccounts-balances-change-dates)
+
+Sets a new `startDate` and/or `endDate`.
+
+---
+
+### 4. Update other balance details
+
+[→ `PATCH /retail-media/accounts/{account-id}/balances/{balance-id}`](/retail-media/v2026.07/reference/balances-&-billing/2026-07retail-mediaaccounts-balances-2)
+
+Changes `name`, `memo`, `retailerPoNumber`, `startDate`, or `endDate`. Omitted fields keep their value. `endDate` is wrapped: send `{ "value": "2027-06-30" }` to set it, or `{ "value": null }` to remove the end date — see [PATCH / Write Semantics](/retail-media/docs/patch-write-semantics).
+
+---
+
+### 5. Track the balance
+
+[→ `GET /retail-media/accounts/{accountId}/balances`](/retail-media/v2026.07/reference/balances-&-billing/2026-07retail-mediaaccounts-balances-3) lists the account's balances. Get one with [→ `GET /retail-media/accounts/{account-id}/balances/{balance-id}`](/retail-media/v2026.07/reference/balances-&-billing/2026-07retail-mediaaccounts-balances-1) or [→ `GET /retail-media/balances/{balanceId}`](/retail-media/v2026.07/reference/balances-&-billing/2026-07retail-mediabalances).
+
+[→ `GET /retail-media/balances/{balanceId}/history`](/retail-media/v2026.07/reference/balances-&-billing/2026-07retail-mediabalances-history)
+
+Returns every change made to the balance. Filter by change type with `limitToChangeTypes` (comma-separated).
+
+## Verify
+
+Creating the balance returns HTTP `201` with the balance in `data`. After linking, the campaign ID appears in the balance's campaign list. After adding funds, the balance history shows the change with your memo.
+
+## Constraints
+
+| Limit | Value |
+| --- | --- |
+| `limit` on balance list and history | 1–500, default 25 |

@@ -1,0 +1,85 @@
+---
+title: Update Campaigns and Line Items
+sidebarTitle: Update Campaigns & Line Items
+description: How to read a campaign or line item, change its settings, pause it, or change its dates.
+---
+
+Campaigns and line items are updated with `PUT`, which replaces the whole resource. The safe pattern is read, modify, write: get the current object, change the fields you need, and send the full object back. By the end of this guide, you will have updated a campaign or line item without clearing any of its other settings.
+
+## Prerequisites
+
+- **Auth scope**: `RetailMedia_Campaign_Read` to read; `RetailMedia_Campaign_Manage` to update — see [App Scopes](/retail-media/docs/app-scopes)
+- **Campaign ID** or **line item ID**: from the creation response, or from the list calls in step 1
+- For line items: the line item type. Sponsored Products line items use the auction line item endpoints; preferred line items use the preferred line item endpoints.
+
+## Steps
+
+### 1. Find the resource
+
+[→ `GET /retail-media/accounts/{account-id}/line-items`](/retail-media/v2026.07/reference/line-items/2026-07retail-mediaaccounts-line-items)
+
+Lists the account's line items of both types. Narrow with `limitToCampaignId`, `limitToId`, or `limitToType` (`Auction` or `Preferred`), and page with `pageIndex` and `pageSize`. [→ `GET /retail-media/line-items/{line-item-id}`](/retail-media/v2026.07/reference/line-items/2026-07retail-medialine-items) returns one line item of either type.
+
+---
+
+### 2. Read the current object
+
+Read the resource with the call that matches its type:
+
+| Resource | Read | Update |
+| --- | --- | --- |
+| Campaign | [→ `GET /retail-media/campaigns/{campaignId}`](/retail-media/v2026.07/reference/campaigns/2026-07retail-mediacampaigns) | [→ `PUT /retail-media/campaigns/{campaignId}`](/retail-media/v2026.07/reference/campaigns/2026-07retail-mediacampaigns-1) |
+| Sponsored Products line item | [→ `GET /retail-media/auction-line-items/{lineItemId}`](/retail-media/v2026.07/reference/line-items/2026-07retail-mediaauction-line-items) | [→ `PUT /retail-media/auction-line-items/{lineItemId}`](/retail-media/v2026.07/reference/line-items/2026-07retail-mediaauction-line-items-1) |
+| Preferred line item | [→ `GET /retail-media/preferred-line-items/{line-item-id}`](/retail-media/v2026.07/reference/line-items/2026-07retail-mediapreferred-line-items) | [→ `PUT /retail-media/preferred-line-items/{line-item-id}`](/retail-media/v2026.07/reference/line-items/2026-07retail-mediapreferred-line-items-1) |
+
+Keep the `attributes` from the response: they are the base of your update.
+
+---
+
+### 3. Send the full updated object
+
+Copy the current values into the request, change the fields you need, and send it with the `PUT` call from the table. Required fields on every update:
+
+- **Campaign**: `name`, `isAutoDailyPacing`, `clickAttributionWindow`, `viewAttributionWindow`, plus `data.id` and `data.type`
+- **Sponsored Products line item**: `name`, `startDate`, `status`, `isAutoDailyPacing`
+- **Preferred line item**: `name`, `startDate`, `endDate`, `status`
+
+To pause a line item, set `status` to `paused`; set it back to `active` to resume.
+
+```bash
+curl -X PUT "https://api.criteo.com/2026-07/retail-media/auction-line-items/112233445566778899" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "type": "SponsoredProductsLineItem",
+      "attributes": {
+        "name": "Back to school - SP",
+        "startDate": "2026-08-01T00:00:00Z",
+        "endDate": "2026-09-30T23:59:59Z",
+        "status": "paused",
+        "isAutoDailyPacing": true,
+        "budget": 5000,
+        "bidStrategy": "automated",
+        "optimizationStrategy": "conversion",
+        "targetBid": 0.8,
+        "maxBid": 1.5
+      }
+    }
+  }'
+```
+
+<Warning>
+  `PUT` replaces the resource. An optional field missing from the body is cleared, for example `endDate`, `budget`, or `maxBid`. Always start from the values returned in step 2 — see [PATCH / Write Semantics](/retail-media/docs/patch-write-semantics).
+</Warning>
+
+## Verify
+
+The update returns HTTP `200` with the updated resource. Compare the returned `attributes` with the values you sent: any optional field you meant to keep must still be set.
+
+## Constraints
+
+| Limit | Value |
+| --- | --- |
+| `name` | 255 characters maximum |
+| `pageSize` on line item list | default 25 |
