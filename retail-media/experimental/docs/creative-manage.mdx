@@ -1,9 +1,9 @@
 ---
 title: Create and Manage Creatives
-description: How to create, modify, retrieve, and preview image creatives using stable creative IDs.
+description: How to create, find, modify, retrieve, and preview creatives using stable creative IDs.
 ---
 
-Use these endpoints to build creatives programmatically and attach them to line items. Every creative is based on a template that defines its fields and asset requirements. Created creatives receive a stable ID that persists across edits — use this ID for all subsequent operations and when associating creatives to line items.
+Use these endpoints to build creatives programmatically and attach them to line items. Every creative is based on a template that defines its variables and asset requirements. Created creatives receive a stable ID that persists across edits — use this ID for all subsequent operations and when associating creatives to line items. By the end of this guide, you will have a creative ready to attach to a line item.
 
 <Info>
   These endpoints are available in the `Experimental` version of the Retail Media API.
@@ -14,10 +14,10 @@ Use these endpoints to build creatives programmatically and attach them to line 
 
 ## Prerequisites
 
-- **Auth scope**: `RetailMedia_Campaign_Manage` (create, modify), `RetailMedia_Campaign_Read` (retrieve, preview) — see [Authentication](/retail-media/experimental/docs/authentication)
+- **Auth scope**: `RetailMedia_Campaign_Manage` (create, modify), `RetailMedia_Campaign_Read` (list, search, retrieve, preview) — see [Authentication](/retail-media/experimental/docs/authentication)
 - **Account ID**: the account in which to create the creative
 - **Retailer ID**: the retailer the creative is for — see [Get Creative Templates](/retail-media/experimental/docs/creative-templates)
-- **Template ID**: the template to use — fetch it from [Get Creative Templates](/retail-media/experimental/docs/creative-templates) and confirm required fields and asset dimensions
+- **Template ID and variable IDs**: fetch them from [Get Creative Templates](/retail-media/experimental/docs/creative-templates) and confirm required variables and asset constraints
 - **Asset ID**: upload your image using `POST /retail-media/assets` and save the returned asset ID.
 
 ---
@@ -26,60 +26,76 @@ Use these endpoints to build creatives programmatically and attach them to line 
 
 ### 1. Create a creative
 
-→ `POST /retail-media/accounts/{account-id}/creatives/create`
+[→ `POST /retail-media/accounts/{account-id}/creatives`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creatives-1)
 
-Provide `name`, `retailerId`, `templateId`, and `templateVariableValues`. The variable IDs and their expected value types come from the template — fetch the template first using [Get Creative Templates](/retail-media/experimental/docs/creative-templates). The endpoint validates asset dimensions and file size against the template's constraints.
+Provide `name` (unique within the account), `retailerId`, `templateId`, and `templateVariableValues` in `data.attributes`. Each value has the template variable's ID in `templateVariableId` and the value object matching its type: `textVariableValue`, `filesVariableValue` (`assetIds`), `colorVariableValue`, `hyperlinkVariableValue`, `choiceVariableValue`, or `videoVariableValue` (`assetId`). The endpoint validates each value against the template's constraints.
 
 ```bash
-curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/4567891234567891/creatives/create" \
+curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/4567891234567891/creatives" \
   -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
   -H "Content-Type: application/json" \
   -d '{
-    "name": "My creative name",
-    "retailerId": 1141,
-    "templateId": 305,
-    "templateVariableValues": [
-      {
-        "id": "<VARIABLE_ID>",
-        "filesVariableValue": {
-          "assetIds": ["<ASSET_ID>"]
-        }
-      },
-      {
-        "id": "<VARIABLE_ID>",
-        "hyperlinkVariableValue": {
-          "url": "https://example.com"
-        }
+    "data": {
+      "attributes": {
+        "name": "My creative name",
+        "retailerId": "1141",
+        "templateId": "305",
+        "templateVariableValues": [
+          {
+            "templateVariableId": "<VARIABLE_ID>",
+            "filesVariableValue": {
+              "assetIds": ["<ASSET_ID>"]
+            }
+          },
+          {
+            "templateVariableId": "<VARIABLE_ID>",
+            "hyperlinkVariableValue": {
+              "url": "https://example.com"
+            }
+          }
+        ]
       }
-    ]
+    }
   }'
 ```
 
-Save the stable creative `id` from the response — this ID does not change when the creative is later modified.
+Save the stable creative `id` from the response — this ID does not change when the creative is later modified. `retailerId` and `templateId` cannot be changed after creation.
 
-### 2. Retrieve a creative
+### 2. Find creatives
 
-[→ `GET /retail-media/accounts/{account-id}/creatives/{creative-id}`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creatives-1)
+[→ `GET /retail-media/accounts/{account-id}/creatives`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creatives)
 
-Pass the stable creative ID. Always returns the latest version of the creative with all field values.
+Lists the account's creatives, newest first, paged with the `offset` and `limit` query parameters.
 
-### 3. Modify a creative
+[→ `POST /retail-media/accounts/{account-id}/creatives/search`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creativessearch)
 
-[→ `PUT /retail-media/accounts/{account-id}/creatives/{creative-id}`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creatives-2)
+Filters the account's creatives by `creativeIds`, `creativeName` (contains), `creativeTypes`, `pageTypes`, `retailerIds`, or `templateIds`. Filters combine with AND; values within one filter combine with OR. Set pagination in the top-level `meta` object (`offset`, `limit`).
 
-Pass the stable creative ID. Supply the full set of fields — `PUT` replaces the creative content. The stable creative ID does not change after a modification.
+Both calls return each creative in its latest version and skip archived creatives.
 
-### 4. Preview a creative
+### 3. Retrieve a creative
 
-→ `GET /retail-media/accounts/{account-id}/creatives/{creative-id}/preview`
+[→ `GET /retail-media/accounts/{account-id}/creatives/{creative-id}`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creatives-2)
 
-Pass the stable creative ID. Returns an iFrame rendering of the latest version of the creative, so you can check how it looks before attaching it to a line item.
+Pass the stable creative ID. Returns the latest saved version of the creative, which may not be serving yet. Archived creatives are returned with the `archived` status.
+
+### 4. Modify a creative
+
+[→ `PUT /retail-media/accounts/{account-id}/creatives/{creative-id}`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creatives-3)
+
+Pass the stable creative ID with `name` and the full `templateVariableValues` list — `PUT` replaces them all. The creative keeps its stable ID, retailer, and template.
+
+### 5. Preview a creative
+
+[→ `GET /retail-media/accounts/{account-id}/creatives/{creative-id}/preview`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creatives-preview)
+
+Renders the latest version of the creative once per platform and size its template defines. Each rendering is a self-contained HTML document to display in a sandboxed iframe. Use the `platform` query parameter to return one platform only.
 
 ---
 
 ## Verify
 
-A successful create returns HTTP `201` with the stable creative `id`. Retrieve the creative (`GET`) and confirm all fields match what you submitted.
+A successful create returns HTTP `200` with the stable creative `id`. Retrieve the creative (`GET`) and confirm all values match what you submitted.
 
 To associate the creative with a line item, pass the stable `id` to [Manage Line Item Creatives](/retail-media/experimental/docs/line-item-creatives).
 
@@ -89,11 +105,12 @@ To associate the creative with a line item, pass the stable `id` to [Manage Line
 
 | Constraint | Detail |
 |---|---|
-| Image only | Only image creatives are supported |
 | Asset upload | Upload images with `POST /retail-media/assets` |
-| Dimension validation | Assets must match the dimensions required by the template element — the endpoint returns `400` if they do not |
-| File size limit | Default maximum is 300 KB per asset at the template level — the endpoint returns `400` if exceeded |
-| Legacy formats blocked | Format IDs 1, 2, 3, 6, 7, 9, 18, 19 (Flagship, Butterfly, Showcase, Display Panel, Digital Shelf Talker) cannot be created through these endpoints |
+| Asset validation | Each file must match the template variable's `width`, `height`, `maxBytes`, and `extensions` — the endpoint returns `400` if it does not |
+| Legacy formats blocked | Flagship, Butterfly, Showcase, Display Panel, and Digital Shelf Talker creatives cannot be created through these endpoints |
 | Retailer inventory | The template must be assigned to the retailer — creating a creative with an out-of-inventory template returns `400` |
 | Stable creative ID | The `id` returned at creation remains constant across all subsequent edits — always use it for modify, retrieve, preview, and line item associations |
 | Retailer review required | Creatives attached to a line item must be reviewed and approved by the retailer before they can serve |
+| `limit` on list and search | 1–500, default 50 |
+| `creativeIds` filter | 500 IDs maximum |
+| `retailerIds` and `templateIds` filters | 100 IDs maximum each |

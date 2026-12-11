@@ -3,7 +3,7 @@ title: Get Creative Templates
 description: How to retrieve the templates available to a retailer and their field requirements before creating a creative.
 ---
 
-Use these endpoints to look up which creative templates a retailer supports and what fields each template requires. Every creative must reference a template — the template determines which fields are available, which are required, and what dimension and file size constraints apply.
+Use these endpoints to look up which creative templates a retailer offers and what each template requires. Every creative is built on a template: the template defines the variables to fill, which ones are required, and the constraints on each value. By the end of this guide, you will have the template ID and variable IDs needed to create a creative.
 
 <Info>
   These endpoints are available in the **Experimental** version of the Retail Media API.
@@ -23,32 +23,35 @@ Use these endpoints to look up which creative templates a retailer supports and 
 
 ### 1. List templates for a retailer
 
-→ `GET /retail-media/retailers/{retailer-id}/templates`
+[→ `GET /retail-media/retailers/{retailer-id}/templates`](/retail-media/experimental/reference/campaign/experimentalretail-mediaretailers-templates)
 
-Returns all templates available to the retailer, with the full list of fields (keys) and their constraints.
+Returns the templates the retailer offers, ordered by ID, with their variables and constraints as adjusted for the retailer. Page through them with the `offset` and `limit` query parameters.
 
 ```bash
-curl -X GET "https://api.criteo.com/experimental/retail-media/retailers/1141/templates" \
+curl -X GET "https://api.criteo.com/experimental/retail-media/retailers/1141/templates?offset=0&limit=50" \
   -H "Authorization: Bearer <MY_ACCESS_TOKEN>"
 ```
 
-Each template in the response includes a `templateId` and a list of element definitions. Each element specifies whether it is required, the accepted media type (image, text, URL), and the dimension and file size constraints.
+Each template has its ID in `id` and its kind of creative in `attributes.creativeFormatType`.
 
 ### 2. Get a specific template
 
-→ `GET /retail-media/retailers/{retailer-id}/templates/{template-id}`
+[→ `GET /retail-media/retailers/{retailer-id}/templates/{template-id}`](/retail-media/experimental/reference/campaign/experimentalretail-mediaretailers-templates-1)
 
-Retrieve the full field definition for one template. Use this before calling Create Creative to confirm which fields you must supply and what asset dimensions are required.
+Retrieve one template before building a create creative request. Its variables are listed in `attributes.sections[].templateVariables[]`, each with:
+
+- `id` — pass it as `templateVariableId` when you create the creative
+- `type` — `text`, `choice`, `color`, `files`, `hyperlink`, or `video`
+- `required` — whether the creative must fill it
+- the constraints for its type: `textVariableSpecification.maxChars`, `choiceVariableSpecification` (options and how many to select), or `filesVariableSpecification` (`width`, `height`, `maxBytes`, `extensions`, `minFiles`, `maxFiles`)
 
 ---
 
 ## Verify
 
-A successful response returns HTTP `200`. Each template object includes:
-- `templateId` — pass this to Create Creative
-- A list of elements, each with its key name, whether it is required, accepted dimensions, and maximum file size
+A successful response returns HTTP `200` with the template in `data`. Note `data.id` (the template ID) and the `id` of every variable with `required: true`.
 
-An empty `data` array means the retailer has no templates configured. Contact your Criteo representative if templates are expected but missing.
+An empty `data` array on the list call means the retailer has no templates configured. Contact your Criteo representative if templates are expected but missing.
 
 ---
 
@@ -59,3 +62,4 @@ An empty `data` array means the retailer has no templates configured. Contact yo
 | Templates are retailer-specific | A template available for one retailer is not usable for another |
 | Template must be in retailer's inventory | You cannot create a creative using a format not assigned to the retailer |
 | Field requirements vary per template | Always fetch template details before building the create creative request |
+| `limit` on template list | 1–500, default 50 |
