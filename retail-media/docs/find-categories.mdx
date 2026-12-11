@@ -1,0 +1,69 @@
+---
+title: Find Retailer Categories
+sidebarTitle: Find Categories
+description: How to find the category IDs available in a retailer's taxonomy, by name or from the products you promote.
+---
+
+Retailers organize their products into a category hierarchy, and category-based targeting such as [add-to-basket targeting](/retail-media/docs/targeting-setup#add-to-basket-targeting) takes category IDs. This guide shows how to find categories by name, get the categories recommended for your products, and look up a category by its ID. By the end, you will have the category IDs to use in your line item configuration.
+
+## Prerequisites
+
+- **Auth scope**: `RetailMedia_Campaign_Read` — see [App Scopes](/retail-media/docs/app-scopes)
+- **Retailer ID**: the `retailerId` of the retailer whose taxonomy you want to explore — obtained from [Discover Retailers and Pages](/retail-media/docs/retailer-search)
+- **Product IDs** (step 2 only): the products you promote on that retailer — obtained from [Retrieve Catalog Data](/retail-media/docs/catalog-retrieval)
+
+## Steps
+
+### 1. Search the retailer's categories
+
+[→ `POST /retail-media/retailers/{retailerId}/categories/search`](/retail-media/reference/search-category)
+
+Both body attributes are optional:
+
+- `textSubstring` — return categories whose name contains this text
+- `categoryIds` — return these categories. When set, the array must contain at least one ID.
+
+Paginate with the `offset` and `limit` query parameters.
+
+```bash
+curl -X POST "https://api.criteo.com/2026-07/retail-media/retailers/12345/categories/search?offset=0&limit=50" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "type": "CategoriesSearchRequestV1",
+      "attributes": {
+        "textSubstring": "headphones"
+      }
+    }
+  }'
+```
+
+Each result has the category ID in `id`, plus `attributes.name`, `attributes.parentId`, and `attributes.text` — the full path from the top of the hierarchy, separated by `|` (for example `Electronics|Audio|Headphones`). Save the `id` of each category you want to target. `metadata.count` is the total number of matches: increase `offset` to page through the rest.
+
+---
+
+### 2. Get the categories recommended for your products
+
+[→ `POST /retail-media/retailers/{retailerId}/recommend-categories`](/retail-media/reference/get-recommended-categories)
+
+Provide the products you promote in `productIds` (required). The response lists the retailer categories where those products are placed, with the same fields as step 1. This endpoint is not paginated.
+
+---
+
+### 3. Look up a category by ID
+
+[→ `GET /retail-media/categories/{categoryId}`](/retail-media/reference/get-category)
+
+Use this call to resolve a category ID you already have, for example one returned in a line item's targeting, into its `name`, `text`, and `parentId`. The lookup does not need a retailer ID.
+
+## Verify
+
+A successful search returns HTTP `200` with a non-empty `data` array. A `200` with an empty `data` array means no category matched: broaden `textSubstring`, or check that `retailerId` is the retailer where your products are sold.
+
+## Constraints
+
+| Limit | Value |
+| --- | --- |
+| `limit` on category search | 1–500, default 50 |
+| `productIds` on recommend categories | 1–1,000 IDs |
