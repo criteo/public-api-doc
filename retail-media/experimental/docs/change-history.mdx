@@ -51,14 +51,14 @@ https://api.criteo.com/experimental/retail-media/accounts/{account-id}/change-hi
 | --- | --- | --- | --- |
 | `campaign-ids` | array[string] | No | Filter to changes on these campaigns. Campaigns the caller cannot access are silently excluded. |
 | `line-item-ids` | array[string] | No | Filter to changes on these line items. Line items the caller cannot access are silently excluded. |
-| `entity-types` | array[string] | No | Filter to these entity types. Unknown values match no entries and do not error. |
-| `event-types` | array[string] | No | Filter to these event types. Unknown values match no entries and do not error. |
+| `entity-types` | array[string] | No | Filter by entity type, such as `campaign`, `lineItem`, or `creative`. Matching is case-insensitive. |
+| `event-types` | array[string] | No | Filter by event type, such as `campaignCreated` or `lineItemUpdated`. Matching is case-insensitive. |
 | `start-time` | string (ISO 8601) | No | Inclusive lower bound on change timestamp. Defaults to 7 days before the request time. |
 | `end-time` | string (ISO 8601) | No | Inclusive upper bound on change timestamp. Defaults to the request time. |
 | `limit` | integer | No | Maximum number of entries per page. Between `1` and `100`. Default: `25`. |
 | `offset` | integer | No | Zero-based starting position. Default: `0`. `offset + limit` must not exceed `10,000`. Narrow the time range to retrieve more history. |
 
-Array parameters use repeated query keys. For example: `event-types=lineItemCreated&event-types=lineItemUpdated`. A comma-separated list is treated as a single value and may silently return no results.
+Repeat the query key for each value, as in `event-types=lineItemCreated&event-types=lineItemUpdated`.
 
 ### Response Attributes
 
@@ -71,6 +71,7 @@ Each `data[]` item has a `type` field (`ChangeHistoryEntryResponse`) and an `att
 | `actorRole` | string | Role of the actor who made the change. One of: `unknown`, `internal`, `external`, `api`, `automatedTask`. User identifiers are not returned. |
 | `entity.id` | string | Identifier of the changed entity. |
 | `entity.type` | string | Type of the changed entity (e.g. `lineItem`, `campaign`). The set of values is extensible. |
+| `entity.name` | string or null | Current display name of the changed entity. The field is omitted when the entity has no name or the name is unavailable. Treat an omitted field and `null` the same way. |
 | `entity.campaignId` | string or null | Identifier of the parent campaign, when applicable. |
 | `changes[]` | array | List of field-level changes. |
 | `changes[].field` | string | Name of the field that changed. |
@@ -107,6 +108,7 @@ curl -L -X GET 'https://api.criteo.com/experimental/retail-media/accounts/{accou
         "entity": {
           "id": "112233445566778899",
           "type": "lineItem",
+          "name": "Seasonal product promotion",
           "campaignId": "987654321"
         },
         "changes": [
@@ -179,6 +181,7 @@ curl -L -X GET 'https://api.criteo.com/experimental/retail-media/retailers/{reta
         "entity": {
           "id": "556677889900112233",
           "type": "lineItem",
+          "name": "Weekend product promotion",
           "campaignId": "123456789"
         },
         "changes": [
@@ -208,7 +211,6 @@ curl -L -X GET 'https://api.criteo.com/experimental/retail-media/retailers/{reta
 - The default time window is the last 7 days. There is no documented maximum lookback period.
 - User identifiers are not returned — only the actor's role (`api`, `internal`, etc.).
 - The order of entries with identical `occurredAt` timestamps is not defined.
-- `entity-types` and `event-types` enum values are not yet published in the spec. Unknown values are accepted but match no entries.
 
 ## Error Codes
 
@@ -217,9 +219,8 @@ curl -L -X GET 'https://api.criteo.com/experimental/retail-media/retailers/{reta
 | `400` | `model-validation-error` | `validation` | Malformed dates or non-integer/out-of-range pagination parameters. `limit` must be 1–100 and `offset` must be nonnegative. |
 | `400` | `invalid-time-range` | `validation` | The effective `start-time` is later than `end-time`, including when one bound uses its default. |
 | `400` | `invalid-pagination` | `validation` | `offset + limit` exceeds 10,000. Narrow the time range to retrieve more history. |
+| `400` | `invalid-filter-value` | `validation` | An `entity-types` or `event-types` value is unsupported. The error's `detail` lists the accepted values for that parameter. |
 | `401` | `authorization-token-invalid` or `authorization-token-expired` | `authorization` | Missing, invalid, or expired bearer token. |
 | `403` | `missing-scope` | `authorization` | The app lacks `RetailMedia_Campaign_Read`. |
 | `403` | `not-authorized` | `access-control` | The requested account or retailer is unknown or inaccessible. These cases are intentionally indistinguishable. |
 | `429` | — | — | Request rate limit exceeded. |
-
-Unknown `event-types` or `entity-types` values are not validation errors — they match no entries and return `200` with an empty result.
