@@ -11,9 +11,11 @@ Use the line item activate endpoint to automatically approve proposed changes to
 
 Activation approves reviewable properties, including keywords, categories, products, and creatives. Properties awaiting review are approved, and changes that have not yet been submitted are automatically approved. A separate call to [Line Item Submit](/retail-media/experimental/docs/line-item-submit) is not required before activation.
 
-The caller must have permission to view the line item and permission to approve line items on the supply account associated with the retailer.
+This endpoint requires the `RetailMedia_Campaign_Manage` scope. The caller must also have permission to view the line item and permission to approve line items on the supply account associated with the retailer.
 
 Only Onsite Display Auction line items are supported. Sponsored Products, Preferred Deals, and Sponsorship line items cannot be activated through this endpoint.
+
+Activation first records the approvals, then applies the approved configuration to the line item. These two steps are not transactional: if applying the configuration fails, the endpoint returns `500`, the approvals are kept, and the line item's active configuration is unchanged. Retrying the call leaves the existing approvals as they are and applies the configuration again.
 
 Repeating activation on an already-activated line item succeeds with no additional effect.
 
@@ -78,7 +80,7 @@ Activation checks the line item's configuration before approving changes. Blocki
 | --- | --- | --- |
 | `400` | `unsupported-campaign-type` | The line item's campaign type is not Onsite Display. |
 | `400` | `unsupported-buy-type` | The Onsite Display line item's buy type is not Auction. |
-| `400` | `line-item-activate-backend-not-implemented` | Activation is not currently supported for this line item. |
+| `400` | `line-item-activate-backend-not-implemented` | Activation is not supported for this line item. |
 | `400` | `line-item-is-missing-start-date` | The line item has no start date. |
 | `400` | `line-item-is-missing-end-date` | The line item has no end date. |
 | `400` | `line-item-end-date-is-before-start-date` | The end date is before the start date. |
