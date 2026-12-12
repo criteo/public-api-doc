@@ -1,119 +1,178 @@
 ---
-title: MPO Real-Time Asynchronous API (Multi-Seller)
-original_file: to-migrate/criteo-dev-portal-full-export/merged_export/Performance_Media/v2026_01/docs/Marketing Solutions Endpoints/marketplace-performance-outcomes/reporting/mpo-real-time-asynchronous-api.md
-hidden: true
+title: Real-Time Monitoring
+sidebarTitle: Real-Time Monitoring
+description: Monitor recent seller performance with asynchronous reporting.
 ---
 
-# Getting real-time statistics 
+# Real-Time Monitoring
 
-This page explains **how to use the MPO Real-Time Asynchronous API with multi-seller campaigns**. It assumes you already:
+Real-Time Monitoring helps you check recent campaign activity across multi-seller and single-seller campaigns. Use it to monitor impressions, clicks, and cost when you need a current view of performance.
 
-* Have **multi-seller campaigns** live in MPO (one campaign shared by many sellers).
-* Know your **advertiserId**, **campaignId**, and (optionally) **sellerId** values.
-* Understand the basics of [multi-seller MPO campaigns](/marketing-solutions/v2027.01-rc/docs/marketplace-performance-outcomes).
+<Warning>
+Real-Time Monitoring data is intended for reporting and monitoring purposes only. It may not be subject to the same data cleaning and deduplication processes as standard reporting. Don't use it for billing, invoicing, pricing, bidding, or other financial decisions.
+</Warning>
 
-For the **full API workflow and schema**, see the canonical reference:  
-[**MPO Real-Time Asynchronous API**](/marketing-solutions/v2027.01-rc/docs/mpo-real-time-asynchronous-api).
+## When to use Real-Time Monitoring
 
-***
+Use Real-Time Monitoring when you need to:
 
-## When to use real-time stats with multi-seller campaigns
+- Check recent campaign activity.
+- Monitor performance by advertiser, partner, ad set, or seller.
+- Investigate changes in impressions, clicks, or cost.
+- Review recent product-level or time-based activity.
 
-Use the Real-Time API when you need **near real-time views** on:
+The API supports both multi-seller and single-seller campaign configurations.
 
-* Overall **multi-seller campaign health** (clicks, impressions, cost).
-* **Per-seller performance inside a pooled campaign**.
-* **Fast troubleshooting** (sudden spikes or drops in impressions, clicks, or spend).
+## How the asynchronous workflow works
 
-Key properties:
+The workflow has three steps:
 
-* Data latency is about **10 minutes**.
-* Data is intended **only for real-time reporting**, not for billing or financial decisions.
-* The API is shared across **multi-seller and Single-Seller**; this page focuses on multi-seller usage patterns.
-* Data is available for the last **24 hours**.
+1. Create an asynchronous report job.
+2. Check the job status until it is complete.
+3. Download the completed report.
 
-***
+### 1. Create a report job
 
-## Typical identifier patterns (Multi-Seller)
+```http
+POST /stats/realtime-reports/export
+```
 
-For multi-seller campaigns, you will usually:
+The request creates a report job and returns a `reportId`. Use this ID to check the job status and download the report.
 
-* Set `advertiserIds` to **your marketplace advertiser**.
-* Filter and group by:
-  * `campaignIds` when you want **campaign-level** aggregation.
-  * `sellerIds` when you need **per-seller views inside multi-seller campaigns**.
-* Optionally add:
-  * `productId` to see **product-level performance**.
-  * `hour` or `minute` for time-series views.
+### 2. Check the report status
 
-Examples of common use cases:
+```http
+GET /stats/report-jobs/{reportId}
+```
 
-1. **Monitor a multi-seller campaign as a whole**
-   * `advertiserIds = [<yourAdvertiserId>]`
-   * `campaignIds = [<campaignId>]`
-   * `dimensions = ["campaignId"]`
-   * `metrics = ["clicks", "impressions", "cost"]`
-   * `lookbackWindow = 60`
+Poll this endpoint until the report reaches `done`. To remain within rate limits, don't check the status more than once every five to 10 seconds.
 
-2. **See top/bottom sellers inside a multi-seller campaign**
-   * `advertiserIds = [<yourAdvertiserId>]`
-   * `campaignIds = [<campaignId>]`
-   * `dimensions = ["sellerId"]`
-   * `metrics = ["clicks", "impressions", "cost"]`
-   * `lookbackWindow = 240`
+The status is one of:
 
-3. **Drill into a single seller within a pooled setup**
-   * `advertiserIds = [<yourAdvertiserId>]`
-   * `campaignIds = [<campaignId>]`
-   * `sellerIds = [<sellerId>]`
-   * `dimensions = ["sellerId", "productId"]` (optional)
-   * `metrics = ["clicks", "impressions", "cost"]`
-   * `lookbackWindow = 60`
+- `pending`—the report is being created.
+- `done`—the report is ready to download.
+- `failure`—the report could not be created. Review the request and create a new report job.
+- `expired`—the report is no longer available. Create a new report job.
 
-***
+### 3. Download the report
 
-## How it fits with multi-seller budgets
+```http
+GET /stats/realtime-reports/{reportId}
 
-In multi-seller mode:
+```
+Call this endpoint after the report status is `done`. The response contains the generated report in the requested file format.
 
-* You typically manage **shared budgets** at the campaign level.
-* Sellers share targeting and budget, but you still want **per-seller visibility** to decide:
-  * Whether to adjust CPCs / pacing.
-  * Whether to move a seller into **Single-Seller** for more control.
+## Build the request
 
-The Real-Time API is **read-only**:
+The request uses the `RealTimeProductReportJob` type.
 
-1. You continue to **configure campaigns and budgets** via the existing MPO APIs.
-2. You use **Real-Time stats** to:
-   * Detect under- or over-exposed sellers.
-   * Validate changes shortly after deployment.
-3. You may then:
-   * Tune **bids / pacing** on the multi-seller campaign.
-   * Move selected sellers to a **Single-Seller** setup if they require dedicated budgets and reporting.
+```json
+{
+  "data": {
+    "type": "RealTimeProductReportJob",
+    "attributes": {
+      "advertiserIds": ["123456"],
+      "adSetIds": ["789012"],
+      "sellerIds": ["345678"],
+      "dimensions": ["advertiserId", "adSetId", "sellerId", "hour"],
+      "metrics": ["impressions", "clicks", "cost"],
+      "startDate": "2026-12-11T00:00:00Z",
+      "endDate": "2026-12-11T01:00:00Z",
+      "timezone": "UTC",
+      "currency": "USD",
+      "fileFormat": "csv"
+    }
+  }
+}
+```
 
-***
+### Request fields
 
-## Using the Real-Time API
+| Field | Required | Description |
+| --- | --- | --- |
+| `advertiserIds` | Yes | Advertiser IDs to include in the report. You can provide up to five IDs. |
+| `adSetIds` | No | Ad set IDs to include in the report. You can provide up to 500 IDs. Use this field to filter campaigns. |
+| `sellerIds` | No | Seller IDs to include in the report. You can provide up to 500 IDs. |
+| `partnerIds` | No | Partner IDs to include in the report. |
+| `dimensions` | No | Dimensions that define how the report is grouped. |
+| `metrics` | No | Metrics to return. |
+| `startDate` | Conditional | Start of the reporting interval, inclusive. Use this with `endDate` instead of `lookbackWindow`. |
+| `endDate` | Conditional | End of the reporting interval, inclusive. Use this with `startDate` instead of `lookbackWindow`. |
+| `lookbackWindow` | Conditional | Number of minutes to include before the request time. The value must be between 60 and 4,320 minutes. The default is 60 minutes. Use this instead of `startDate` and `endDate`. |
+| `timezone` | No | Time zone used for the report. The default is UTC. |
+| `currency` | No | Currency used for monetary values. The default is the local currency. |
+| `fileFormat` | No | Output format: `csv` or `json`. The default is `csv`. |
 
-The Real-Time API uses an **async export workflow** common to both multi-seller and Single-Seller:
+> [!NOTE]
+> Use either `startDate` and `endDate`, or `lookbackWindow`. Don't combine a date range with `lookbackWindow`.
 
-1. **Create a report job**  
-   `POST /realtime-reports/export`  
-   with your `advertiserIds`, and optionally `campaignIds`, `sellerIds`, `dimensions`, `metrics`, and time filters.
+## Choose dimensions
 
-2. **Poll the job**  
-   `GET /report-jobs/{reportId}`  
-   until `status == Done` (avoid polling more than once every 5–10 seconds).
+Dimensions define the level of detail in the report.
 
-3. **Download the export**  
-   `GET /realtime-reports/{reportId}` (CSV or JSON).
+| Dimension | Description |
+| --- | --- |
+| `advertiserId` | Advertiser ID. |
+| `partnerId` | Partner ID. |
+| `adSetId` | Ad set ID. |
+| `sellerId` | Seller ID. |
+| `sellerName` | Seller name. |
+| `productId` | Product ID from the product feed. |
+| `hour` | Hourly reporting bucket. |
+| `minute` | Minute-level reporting bucket. |
 
-For complete details on:
+You can include no more than one of `productId`, `hour`, or `minute` in a request.
 
-* Request attributes (`RealTimeProductReportJob`)
-* Dimensions and metrics
-* Validation rules (including time intervals and dimension combinations)
-* Error codes and file lifecycle / expiry
+For example:
 
-see the canonical reference:  
-[**MPO Real-Time Asynchronous API**](/marketing-solutions/v2027.01-rc/docs/mpo-real-time-asynchronous-api).
+- Use `productId` for product-level monitoring.
+- Use `hour` for hourly trends.
+- Use `minute` for more detailed recent activity.
+
+## Choose metrics
+
+Real-Time Monitoring supports these metrics:
+
+| Metric | Description |
+| --- | --- |
+| `impressions` | Number of impressions in the selected reporting interval. |
+| `clicks` | Number of clicks in the selected reporting interval. |
+| `cost` | Advertising cost in the selected currency and reporting interval. |
+
+## Monitor multi-seller campaigns
+
+For multi-seller campaigns, use `adSetIds` to identify the campaign-level reporting entity and add `sellerIds` when you need seller-level detail.
+
+For example, you can:
+
+- Request `impressions`, `clicks`, and `cost` by `adSetId`.
+- Add `sellerId` to compare performance across sellers.
+- Add `productId` to review product-level activity.
+- Use `hour` or `minute` to monitor changes over time.
+
+## Monitor single-seller campaigns
+
+For single-seller campaigns, use the same request workflow and fields. Use `adSetIds` to filter the relevant campaign or ad set, and add `sellerIds` when seller-level reporting is needed.
+
+The response structure is the same for multi-seller and single-seller campaigns. The dimensions you select determine the level of detail in the report.
+
+## Important limitations
+
+- `advertiserIds` is required and accepts a maximum of five values.
+- `adSetIds` and `sellerIds` accept a maximum of 500 values each.
+- Use `adSetIds` to filter campaigns. Campaign ID filters aren't supported in Real-Time Monitoring.
+- Use only one of `productId`, `hour`, or `minute` in each request.
+- Use either a date range or `lookbackWindow`, not both.
+- Real-Time Monitoring data is intended for monitoring and reporting, not financial decisions.
+- If a report reaches `failure` or `expired`, create a new report job instead of reusing the same `reportId`.
+
+## Related documentation
+
+- [Standard Reporting v2](/marketing-solutions/v2027.01-rc/docs/mpo-statistics-api-v2)—For historical and aggregated reporting.
+- [Product Reporting](/marketing-solutions/v2027.01-rc/docs/mpo-product-level-reporting-api)—For product-level reporting.
+- [Metrics & Definitions](/marketing-solutions/v2027.01-rc/docs/mpo-standard-reporting-api-metric-definitions)—For shared metric definitions and attribution guidance.
+
+
+
+
+Call this endpoint after the report status is `done`. The response contains the generated report in the requested file format.

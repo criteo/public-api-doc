@@ -1,96 +1,128 @@
 ---
-title: MPO Standard Reporting API Metric Definitions
-description: Definitions for metrics returned by the MPO Standard Reporting API, including impressions, clicks, cost, and attribution-sensitive metrics.
+title: Metrics & Definitions
+sidebarTitle: Metrics & Definitions
+description: Understand the metrics returned by Standard Reporting v2 and legacy Standard Reporting.
 ---
 
-The Standard Reporting API returns aggregated MPO performance metrics across campaigns, sellers, and seller-campaigns. This page explains how to interpret each metric.
+Use this page to understand the metrics returned by [Standard Reporting v2](/marketing-solutions/v2027.01-rc/docs/mpo-statistics-api-v2) and [legacy Standard Reporting](/marketing-solutions/v2027.01-rc/docs/mpo-standard-reporting-api).
 
----
+## Choose the reporting version
 
-## Impressions
+| Reporting version | Metric names | Attribution |
+| --- | --- | --- |
+| Standard Reporting v2 | Outcome metrics include the attribution window and seller scope in the metric name, such as `saleUnitsPc30dAnySeller`. | Uses Criteo's standard attribution model. |
+| Legacy Standard Reporting | Uses names such as `saleUnits`, `revenue`, `cr`, `cpo`, `cos`, and `roas`. | Uses the `clickAttributionPolicy` request field. The default is `AnySeller`. |
 
-In MPO seller reporting, an impression is a seller/product-level exposure rather than a banner-level serving event.
+For the closest comparison between the two versions, use a v2 metric with the `Pc30d` post-click window and `AnySeller` seller scope. The values may still differ because the two versions use different metric contracts and attribution behavior.
 
-- One banner can generate multiple impressions if it shows multiple seller products
+## Shared metric definitions
 
-## Clicks
+The following definitions apply to both reporting versions.
 
-A click is a user click attributed to MPO delivery for the relevant reporting scope. In seller-level MPO reporting, clicks are interpreted in a seller-aware way, because MPO reporting tracks performance at seller and seller-campaign level rather than only at whole-banner level.
+### Impressions
 
----
+The number of ad impressions recorded for the selected dimensions and date range.
 
-## Cost
+### Clicks
 
-Cost is the advertising spend recorded for the selected MPO reporting scope and time range. Its interpretation differs by setup:
+The number of clicks recorded for the selected dimensions and date range.
 
-- **Multi-seller MPO** — billing is click-based. Cost reflects click revenue: the sum of the clicked seller CPC multiplied by the number of attributed clicks.
-- **Single-seller MPO** — billing is display-based. Cost reflects display revenue under eCPM billing.
+### Cost
 
-Depending on the endpoint, cost can represent spend aggregated at campaign, seller, or seller-campaign level.
+The advertising cost recorded for the selected dimensions and date range.
 
----
+### Sale units
 
-## saleUnits
+The number of product units attributed to advertising activity for the selected reporting scope.
 
-`saleUnits` is the number of products bought from a given seller. This metric is used instead of a generic orders count because MPO transactions can involve multiple sellers in a single purchase flow.
+In legacy Standard Reporting, this metric is returned as `saleUnits`. In Standard Reporting v2, the attribution window and seller scope are included in the metric name, such as `saleUnitsPc30dAnySeller`.
 
-`saleUnits` reflects seller-level purchased product volume, not basket-level order count.
+### Revenue
 
----
+The attributed sales revenue recorded for the selected reporting scope.
 
-## Revenue
+In legacy Standard Reporting, this metric is returned as `revenue`. In Standard Reporting v2, the attribution window and seller scope are included in the metric name, such as `revenuePc30dAnySeller`.
 
-Revenue is the attributed sales value associated with the selected reporting scope and attribution settings. Because MPO reporting can be seller-specific, revenue interpretation depends on the attribution logic and seller scope used for the query.
+### Conversion rate
 
-See [MPO Attribution](/marketing-solutions/v2027.01-rc/docs/mpo-attribution) for details on how attribution settings affect this metric.
+The percentage of clicks that led to attributed sale units.
 
----
+In legacy Standard Reporting, this metric is returned as `cr`. In Standard Reporting v2, the attribution window and seller scope are included in the metric name, such as `crPc30dAnySeller`.
 
-## CR (Conversion Rate)
+### Cost per order
 
-CR is the conversion rate for the selected reporting scope. Use it as an efficiency metric to understand how effectively MPO clicks convert into attributed sale activity for the reporting slice you selected.
+The average advertising cost for each attributed order.
 
----
+In legacy Standard Reporting, this metric is returned as `cpo`. In Standard Reporting v2, the attribution window and seller scope are included in the metric name, such as `cpoPc30dAnySeller`.
 
-## CPO
+### Cost of sale
 
-CPO is the cost per order (or cost per outcome) returned by MPO standard reporting. Use it to understand how much spend is required to generate attributed sale activity.
+The percentage of attributed revenue spent on advertising.
 
----
+In legacy Standard Reporting, this metric is returned as `cos`. In Standard Reporting v2, the attribution window and seller scope are included in the metric name, such as `cosPc30dAnySeller`.
 
-## COS
+### Return on ad spend
 
-COS is the cost of sale ratio returned by MPO standard reporting. Use it to compare spend against attributed revenue for the selected reporting scope.
+The attributed revenue generated for each unit of advertising cost.
 
----
+In legacy Standard Reporting, this metric is returned as `roas`. In Standard Reporting v2, the attribution window and seller scope are included in the metric name, such as `roasPc30dAnySeller`.
 
-## ROAS
+## Understand attribution and metric names
 
-ROAS is return on ad spend: the revenue generated relative to advertising spend. Use it as the primary efficiency metric when evaluating MPO revenue performance against spend.
+### Standard Reporting v2
 
+Standard Reporting v2 includes the attribution window and seller scope in each outcome metric name.
 
----
+The naming pattern is:
 
-## SellerVisits
+`{type}Pc{N}d[Pv{M}d]{SameSeller|AnySeller}`
 
-`sellerVisits` is the number of visits to seller pages attributed to the selected reporting scope.
+- `{type}` is the metric family, such as `saleUnits`, `revenue`, `cr`, `cpo`, `cos`, or `roas`.
+- `Pc{N}d` is the post-click attribution window: `Pc1d`, `Pc7d`, or `Pc30d`.
+- `Pv{M}d` is the optional post-view attribution window: `Pv1d` or `Pv7d`.
+- `SameSeller` attributes the event to the same seller as the promoted ad.
+- `AnySeller` attributes the event to any seller.
 
-Use this metric for seller-level traffic analysis. It is additive across compatible time buckets.
+For example, `revenuePc30dAnySeller` represents revenue attributed within 30 days after a click, with the conversion attributed to any seller.
 
-The metric is available in Standard Reporting v2 and is most useful when requested with seller-level dimensions such as `SellerId`.
+Seller metrics—`sellerVisits` and `sellerUniqueUsers`—do not change with the attribution window.
 
----
+### Legacy Standard Reporting
 
-## SellerUniqueUsers
+Legacy Standard Reporting returns outcome metrics without the attribution window or seller scope in the metric name. Use the `clickAttributionPolicy` request field to control click attribution.
 
-`sellerUniqueUsers` is the estimated number of distinct people who visited a seller during the selected reporting period.
+The default policy is `AnySeller`.
 
-This metric is deduplicated for each seller and time bucket. Do not add daily or monthly values together to calculate a larger-period total, because the same person may appear in more than one time bucket.
+## Understand seller metrics
 
-The metric is available in Standard Reporting v2 and is most useful when requested with the `SellerId` dimension.
+### sellerVisits
 
----
+`sellerVisits` is the number of visits to seller pages during the selected time bucket. This includes visits to a seller page, storefront, or product page.
 
-## Data retention
+The metric:
 
-Standard Reporting data is available through a two-year rolling retention window.
+- Counts all visits, not only visits from Criteo ads.
+- Includes only sellers that were active in at least one MPO campaign on the day of the visit.
+- Is additive across time buckets and sellers.
+- Does not change with the attribution window.
+
+### sellerUniqueUsers
+
+`sellerUniqueUsers` is the estimated number of distinct people who visited a seller during the selected time bucket.
+
+The metric:
+
+- Is not additive across time buckets because the same person may appear in more than one bucket.
+- Is additive across sellers in ad set and marketplace totals. For example, one person who visits three sellers is counted three times in the total.
+- Does not change with the attribution window.
+
+## Use the metrics in your reports
+
+Choose metrics based on the question you want to answer:
+
+- Use `impressions` and `clicks` to understand ad exposure and engagement.
+- Use `sellerVisits` and `sellerUniqueUsers` to understand seller traffic.
+- Use outcome metrics to measure attributed sales activity, efficiency, and revenue.
+- Use one time dimension—`hour`, `day`, `month`, or `year`—to define the reporting interval.
+
+For request details, see [Standard Reporting v2](/marketing-solutions/v2027.01-rc/docs/mpo-statistics-api-v2). For the legacy request contract, see [Standard Reporting](/marketing-solutions/v2027.01-rc/docs/mpo-standard-reporting-api).
