@@ -6,7 +6,7 @@ description: How to diagnose configuration issues that prevent a line item from 
 This guide covers running delivery checks on a line item or all line items in a campaign, and interpreting the results to fix blocking issues.
 
 <Info>
-  This endpoint is available in the **Experimental** Retail Media API only.
+  This endpoint is available in the Experimental version and in the [`2027-01` Release Candidate](/retail-media/v2027.01-rc/docs/line-item-diagnostics) of the Retail Media API.
 </Info>
 
 A line item passes four independent delivery gates before it serves: it must be complete (all required blocks configured), active (not paused), within budget (no daily or lifetime cap hit), and approved (retailer has approved its properties). Any gate can block delivery on its own. Because retailer review is partial — creatives, products, and manual targeting are reviewed independently — a line item can be in `CanPartiallyServe` state: delivering on its approved properties while rejected ones are still outstanding. Diagnostics is the only endpoint that surfaces partial delivery.
@@ -45,13 +45,13 @@ curl -X GET "https://api.criteo.com/experimental/retail-media/diagnostics/line-i
 
 ### 3. Paginate campaign results
 
-For `campaign-id` requests, use the `cursor` from the response `metadata` to fetch the next page. Set `limit` (1–25, default 25).
+For `campaign-id` requests, pass the `meta.cursor` value from the previous response as `cursor` to fetch the next page. Set `limit` (1–25, default 25).
 
 ---
 
 ## Verify
 
-A successful response returns HTTP `200`. For each line item, confirm `status` is `CanFullyServe`. If `status` is `Unknown`, inspect `warnings` for a `result-unavailable` entry and retry later.
+A successful response returns HTTP `200`. For each line item, confirm `status` is `CanFullyServe`. If `status` is `Unknown`, inspect `warnings` and retry later.
 
 ---
 
@@ -60,6 +60,6 @@ A successful response returns HTTP `200`. For each line item, confirm `status` i
 | Limit | Value |
 |---|---|
 | Selector | `line-item-id` or `campaign-id` — exactly one, not both |
-| `as-approved` | Defaults to `true` — evaluates the approved OnsiteDisplay line item, not the pending proposal |
+| `use-approved-targeting` | Defaults to `true` — checks the line item's approved targeting. Set to `false` to check the targeting changes awaiting approval. |
 | Campaign page size | 1–25 (default 25) |
 | `fields` | `context`, `issues`, `parameters` — do not include `status` or `systemData` (always returned) |
