@@ -25,9 +25,20 @@ This guide covers creating a campaign, updating its budget or flight dates, and 
 
 [→ `POST /retail-media/accounts/{account-id}/campaigns`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-campaigns)
 
-Provide `name`, `campaignType`, `buyType`, `objective`, `budgetDetails.amount`, and `scheduleDetails`. `campaignType`, `buyType`, `objective`, `regulatedCategory`, and `billByRetailerId` are set only on creation and cannot be changed later.
+Set the following fields:
 
-**SponsoredProducts** accepts `Clicks`, `Conversion`, or `Revenue` as `objective`. **OnsiteDisplay** accepts `Impressions` only and requires a real `endDate` — the indefinite date `9999-12-30` is refused.
+- **Required**: `campaignName`, `campaignType`, `buyType`, `objective`, `budgetDetails`, and `scheduleDetails`
+- **Optional**: `regulatedCategory`, `billByRetailerId`, `attributionSettings`, `companyName`, `onBehalfCompanyName`, and `drawableBalanceIds`
+
+<Note>
+  - `campaignType`, `buyType`, `objective`, `regulatedCategory`, and `billByRetailerId` cannot be changed after they have been set.
+  - In `scheduleDetails`, `endDate` is required for both Sponsored Products and Onsite Display. The indefinite end date `9999-12-30T00:00:00Z` is accepted for Sponsored Products but not for Onsite Display. Any other value is treated as a real end date.
+</Note>
+
+**Objectives**
+
+- Three objectives are available for Sponsored Products: `Clicks`, `Conversion`, or `Revenue`.
+- One objective is available for Onsite Display: `Impressions`.
 
 ```bash
 curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/4567891234567891/campaigns" \
@@ -37,7 +48,7 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/45678912
     "data": {
       "type": "CampaignCreateModel",
       "attributes": {
-        "name": "Back-to-school sponsored products",
+        "campaignName": "Back-to-school sponsored products",
         "campaignType": "SponsoredProducts",
         "buyType": "Auction",
         "objective": "Conversion",
@@ -52,7 +63,7 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/45678912
   }'
 ```
 
-For an OnsiteDisplay campaign, set `"campaignType": "OnsiteDisplay"` and `"objective": "Impressions"`. All other required fields are identical.
+For example, to create an Onsite Display campaign instead, set `"campaignType": "OnsiteDisplay"` and `"objective": "Impressions"`. All other required fields are the same.
 
 Save `data.id` from the response — this is the `campaignId` used to create line items and for future updates.
 
@@ -60,7 +71,7 @@ Save `data.id` from the response — this is the `campaignId` used to create lin
 
 [→ `PATCH /retail-media/campaigns/{campaign-id}`](/retail-media/experimental/reference/campaign/experimentalretail-mediacampaigns-1)
 
-Include only the fields to change — omitted fields are left unchanged. To clear `companyName` or `onBehalfCompanyName`, send `{ "value": null }` explicitly; omitting the field leaves the stored value unchanged.
+Include only the fields to change — omitted fields are left unchanged. See [Constraints](#constraints) for how to clear `companyName` or `onBehalfCompanyName`.
 
 ### 3. Fetch a campaign
 
@@ -72,26 +83,29 @@ Returns the current campaign state including `budgetDetails.spent`, `budgetDetai
 
 [→ `POST /retail-media/accounts/{account-id}/campaigns/search`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-campaignssearch)
 
-Filter by `campaignIdFilter`, `campaignTypeFilter`, `buyTypeFilter`, or `campaignStatusFilter`. Paginate with `limit` (max 500) and `offset` (max `offset + limit` = 10,000).
+Filter by `campaignIdFilter`, `campaignTypeFilter`, `buyTypeFilter`, `campaignStatusFilter`, or `budgetStatusFilter`. Paginate with `limit` (max 500) and `offset` (max `offset + limit` = 10,000).
 
 ---
 
 ## Verify
 
-A successful create returns HTTP `201` with the new campaign `id` in `data.id`. Confirm `data.attributes.status` is `Inactive` (campaigns start inactive until a line item activates them). The budget figures in search results may lag — use the fetch endpoint for current `spent` and `remaining` values.
+**Successful response**: if the campaign is created, HTTP `201` is returned with the new campaign ID in `data.id`.
+
+- **Check the status.** Confirm that `data.attributes.status` is `Inactive`. A new campaign starts as `Inactive` and becomes `Active` when at least one of its line items is `Active`.
+- **Check the budget.** Confirm that the budget matches the amount you set. Budget data in search results may lag, so use the [fetch endpoint](#3-fetch-a-campaign) to check current spend (`budgetDetails.spent`) and remaining budget (`budgetDetails.remaining`).
 
 ---
 
 ## Constraints
 
-| Limit | Value |
-|---|---|
-| `campaignType` | `SponsoredProducts`, `OnsiteDisplay` — immutable after creation |
-| `objective` | `SponsoredProducts`: `Clicks`, `Conversion`, `Revenue` — `OnsiteDisplay`: `Impressions` only |
-| `endDate` | `OnsiteDisplay`: real date required — `9999-12-30T00:00:00Z` is refused. `SponsoredProducts`: `9999-12-30T00:00:00Z` allowed for indefinite campaigns |
-| Budget controls | `OnsiteDisplay`: campaign level only — line items have no budget or pacing controls. `SponsoredProducts`: campaign and line item level |
-| `name` | 1–255 characters, unique within the account |
-| `budgetDetails.memo` | Up to 250 characters |
-| `companyName` / `onBehalfCompanyName` | EU DSA fields, supply accounts only, max 255 characters |
-| Search page size | 1–500 (default 25), `offset + limit` ≤ 10,000 |
-| `drawableBalanceIds` | Always empty in search results — fetch the campaign to retrieve them |
+| Limit | Value | Note |
+|---|---|---|
+| `campaignType` | `SponsoredProducts`, `OnsiteDisplay` | Cannot be changed after creation |
+| `objective` | `SponsoredProducts`: `Clicks`, `Conversion`, `Revenue`<br/>`OnsiteDisplay`: `Impressions` | Cannot be changed after creation |
+| `endDate` | Required for both types | `9999-12-30T00:00:00Z` (indefinite) is accepted for `SponsoredProducts` and refused for `OnsiteDisplay` |
+| Budget setting | `OnsiteDisplay`: campaign level only<br/>`SponsoredProducts`: campaign and line item level | `OnsiteDisplay` line items have no budget or pacing controls |
+| `campaignName` | 1–255 characters | Unique within the account |
+| `budgetDetails.memo` | Up to 250 characters | |
+| `companyName` / `onBehalfCompanyName` | Max 255 characters | Relevant only for supply accounts in Europe. To clear a value on update, send `{ "value": null }`; omitting the field leaves the stored value unchanged |
+| Search page size | 1–500 (default 25) | `offset + limit` ≤ 10,000 |
+| `drawableBalanceIds` | Balance IDs the campaign draws from | Always empty in search results — fetch the campaign to retrieve them |
