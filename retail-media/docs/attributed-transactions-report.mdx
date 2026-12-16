@@ -20,7 +20,11 @@ Transaction-level log of every purchase event attributed to your campaigns. Each
 
 ### 1. Submit the report request
 
-[→ `POST /retail-media/reports/attributed-transactions`](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareportsattributed-transactions)
+```http
+POST /2026-07/retail-media/reports/attributed-transactions
+```
+
+[→ API Reference](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareportsattributed-transactions)
 
 This endpoint is asynchronous — see [Async Patterns](/retail-media/docs/async-patterns).
 
@@ -69,7 +73,11 @@ Once status is `success`, retrieve the output — see [Async Patterns](/retail-m
 
 ### Synchronous alternative
 
-[→ `POST /retail-media/reports/sync/attributed-transactions`](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareportssyncattributed-transactions)
+```http
+POST /2026-07/retail-media/reports/sync/attributed-transactions
+```
+
+[→ API Reference](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareportssyncattributed-transactions)
 
 Returns the report directly in the response, with no status polling or download. The request differs from the asynchronous call: pass a single `accountId` (required) and optional `campaignIds` or `lineItemIds` arrays instead of `filters`. `startDate` and `endDate` are required. This endpoint has its own rate limits — see [Rate Limits](/criteo-apis/docs/rate-limits).
 
@@ -101,9 +109,73 @@ This bilateral product structure makes this report useful for cross-sell and hal
 | Max date range | 100 days — [Hard Limits](/retail-media/docs/hard-limits) |
 | Data retention | 3 years |
 
-## Metrics & Dimensions
+## Metrics
 
-See [Metrics & Dimensions Reference](/retail-media/docs/metrics-dimensions-reference) for the full list of available fields for this report.
+Select measures using the `metrics[]` array. `metrics` is required.
+
+| Metric | Description |
+|--------|-------------|
+| `attributedSales` | Revenue attributed to this transaction in the account's reporting currency. |
+| `attributedUnits` | Units sold in this attributed transaction. |
+
+***
+
+## Dimensions
+
+Select output columns using the `dimensions[]` array. `dimensions` is required. The advertised product (`advertised*`) and purchased product (`purchased*`) fields together give the bilateral view described below.
+
+<Note>
+  Fields marked **Retailer catalog only** are available only for retailers that provide a product catalog to Criteo. For retailers without a catalog, they are not populated.
+</Note>
+
+| Dimension | Description |
+|-----------|-------------|
+| `advertisedDate` | Date the ad was delivered (`YYYY-MM-DD`). |
+| `advertisedHour` | Hour the ad was delivered (0–23). |
+| `advertisedEngagement` | Type of engagement that triggered attribution: `imp` (impression) or `click`. |
+| `attributionWindow` | Lookback window applied to this transaction. Format: `C{days}V{days}` (e.g. `C14V07`). |
+| `daysDifference` | Days between ad delivery and the attributed purchase. |
+| `advertisedToPurchasedProductRelationship` | Attribution rule that connected the ad to the purchase: `same sku`, `same parent sku`, `same taxonomy`, `same brand`, `same seller`. |
+| `advertisedProductId` | ID of the product that was advertised. References the Catalogs product ID. |
+| `advertisedProductName` | Name of the advertised product. |
+| `advertisedProductCategory` | Category of the advertised product. Standardized categories. **Retailer catalog only.** |
+| `advertisedProductGtin` | GTIN/EAN/UPC of the advertised product, if available. |
+| `advertisedProductMpn` | Manufacturer Part Number of the advertised product, if available. |
+| `purchasedDate` | Date the attributed purchase occurred. |
+| `purchasedHour` | Hour the attributed purchase occurred (0–23). |
+| `purchasedProductId` | ID of the product that was purchased. |
+| `purchasedProductName` | Name of the purchased product. |
+| `purchasedProductCategory` | Category of the purchased product. Standardized categories. **Retailer catalog only.** |
+| `purchasedProductGtin` | GTIN/EAN/UPC of the purchased product, if available. |
+| `purchasedProductMpn` | Manufacturer Part Number of the purchased product, if available. |
+| `salesChannel` | Channel through which the purchase was made: `online` or `offline`. |
+| `accountId` | Account ID. |
+| `accountName` | Account name. |
+| `campaignId` | Campaign ID. |
+| `campaignName` | Campaign name. |
+| `lineItemId` | Line item ID. |
+| `lineItemName` | Line item name. |
+| `retailerId` | Retailer ID where the line item served. |
+| `retailerName` | Retailer name where the line item served. |
+| `pageType` | Type of retailer page where the ad rendered: `home`, `search`, `productDetail`, `category`, `confirmation`, `checkout`, `merchandising`, `deals`. |
+| `keyword` | Keyword on the search page where the ad rendered, if applicable. |
+| `activitySellerId` | ID of the seller responsible for the advertising event. |
+| `activitySellerName` | Name of the seller responsible for the advertising event. |
+| `saleSellerId` | ID of the seller responsible for the sale. |
+| `saleSellerName` | Name of the seller responsible for the sale. |
+
+***
+
+### Understanding the advertised vs. purchased product fields
+
+The advertised product (`advertisedProduct*`) and purchased product (`purchasedProduct*`) are often the same — but not always. When the attribution rule is `same brand`, `same taxonomy`, or `same seller`, the ad may have driven a purchase of a related product rather than the exact item advertised.
+
+**Example:** An ad for a camping jacket is served. The shopper purchases a different jacket from the same brand. The row will show:
+- `advertisedProductId`: the advertised jacket
+- `purchasedProductId`: the purchased jacket
+- `advertisedToPurchasedProductRelationship`: `same brand`
+
+This bilateral product structure makes this endpoint useful for cross-sell and halo analysis — you can see exactly which advertised products drove purchases of which other products, and under which attribution rule.
 
 ## Migrating from `reportType: attributedTransactions`
 

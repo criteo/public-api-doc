@@ -23,7 +23,11 @@ Both endpoints are asynchronous — see [Async Patterns](/retail-media/docs/asyn
 
 ### 1. Submit the fill rate request
 
-[→ `POST /retail-media/reports/fillrate`](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareportsfillrate)
+```http
+POST /2026-07/retail-media/reports/fillrate
+```
+
+[→ API Reference](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareportsfillrate)
 
 Provide `supplyAccountIds`, `startDate`, `endDate`, `dimensions`, and `metrics`. Use `adServerType` to filter by ad server: `all`, `gam`, or `criteo`. Defaults to `all` if omitted.
 
@@ -56,12 +60,16 @@ Poll `data.id` using the status endpoint, then retrieve the output once status i
 
 ### 1. Submit the unfilled placements request
 
-[→ `POST /retail-media/reports/unfilled-placements`](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareportsunfilled-placements)
+```http
+POST /2026-07/retail-media/reports/unfilled-placements
+```
+
+[→ API Reference](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareportsunfilled-placements)
 
 Same shape as the fill rate report. Returns a breakdown of unfilled reasons per placement.
 
 <Info>
-  See [Metrics & Dimensions (SSP)](/retail-media/docs/metrics-and-dimensions-ssp#fill-rate-unfilled-reasons) for the full list of supported unfilled reason metrics.
+  The unfilled reason metrics are listed under [Unfilled Placements metrics](#unfilled-placements-metrics) below.
 </Info>
 
 ### 2. Poll and download
@@ -81,3 +89,121 @@ A successful response has HTTP `200` with `data.attributes.status: success` and 
 | Limit | Value |
 |---|---|
 | Max date range | 100 days |
+
+---
+
+## Fill Rate metrics and dimensions
+
+### Metrics
+
+| Metric | Description |
+|---|---|
+| `availablePlacements` | Total placement slots eligible to serve an ad in the reporting period. |
+| `clicks` | Total number of times an ad creative was clicked. |
+| `coverageRate` | Ratio of covered placements to total available placements. |
+| `coveredPlacements` | Placements with at least one eligible advertiser bid in the auction. |
+| `cpc` | Average cost per click (spend ÷ clicks). |
+| `cpm` | Average cost per 1,000 impressions. |
+| `deliverablePlacements` | Placements technically capable of serving an ad (not blocked or inactive). |
+| `fillRate` | Ratio of deliverable placements filled with an ad to total deliverable placements. A placement counts as filled even if the served impression was not viewable. |
+| `impressions` | Total ad impressions served. |
+| `netRevenue` | Total revenue from brand ad spend as received by the retailer, after account fees are applied. |
+| `nonDeliverablePlacements` | Total placements that could not serve an ad for any reason. |
+| `pageViews` | Total page views in the reporting scope. |
+| `placementClicks` | Clicks measured at the placement level (all products within the placement). |
+| `placementImpressions` | Impressions measured at the placement level. |
+| `placementImpressionsCTR` | Click-through rate at the placement level (placementClicks ÷ placementImpressions). |
+| `placementImpressionsRevenue` | Revenue attributed to placement-level impressions. |
+| `placementsWithCandidates` | Placements where at least one valid ad candidate was returned from the auction. |
+| `productClicks` | Clicks recorded on individual products within a placement. |
+| `productClicksRevenue` | Revenue attributed to product-level clicks. |
+| `productImpressions` | Impressions counted at the individual product level within a placement. |
+| `productImpressionsCTR` | Click-through rate at the product level (productClicks ÷ productImpressions). |
+| `revenue` | Total gross revenue from ad placements. |
+| `unfilledPlacements` | Placements not filled with an ad (the complement of fillRate). |
+| `workingMedia` | Total ad spend paid by the brand for media delivery, as recorded on the retailer side. The DSP-side equivalent field is `spend`. |
+
+### Dimensions
+
+| Dimension | Description |
+|---|---|
+| `adServerType` | Ad server technology used to serve the placement. |
+| `date` | Date of the reported events (YYYY-MM-DD format). |
+| `environment` | Environment in which the ad was served: `app`, `mobile web`, or `web`. |
+| `pageTypeName` | Type of retailer page where the ad was served. SSP name; corresponds to `pageType` in the DSP Performance report. |
+| `placementId` | Unique identifier of the ad placement slot on the retailer page. |
+| `placementName` | Name of the ad placement slot. |
+| `retailerCategoryId` | Retailer-specific category ID associated with the product. |
+| `retailerCategoryName` | Retailer-specific category name associated with the product. |
+| `retailerId` | Unique identifier of the retailer. |
+| `retailerName` | Name of the retailer. |
+| `servedCategory` | Retailer category actually served in the placement. |
+
+## Unfilled Placements metrics and dimensions
+
+### Metrics
+
+| Metric | Description |
+|---|---|
+| `availablePlacements` | Total placement slots eligible to serve an ad in the reporting period. |
+| `clicks` | Total number of times an ad creative was clicked. |
+| `coverageRate` | Ratio of covered placements to total available placements. |
+| `coveredPlacements` | Placements with at least one eligible advertiser bid in the auction. |
+| `cpc` | Average cost per click (spend ÷ clicks). |
+| `cpm` | Average cost per 1,000 impressions. |
+| `deliverablePlacements` | Placements technically capable of serving an ad (not blocked or inactive). |
+| `fillRate` | Ratio of deliverable placements filled with an ad to total deliverable placements. A placement counts as filled even if the served impression was not viewable. |
+| `nonDeliverableBlockedOptOut` | Placements not served because the user opted out of personalized ads. |
+| `nonDeliverableBlockedPageCategory` | Placements not served due to page-category restrictions set by the retailer. |
+| `nonDeliverableInactivePlacement` | Placements not served because the placement is currently inactive. |
+| `nonDeliverableInsufficientOrganicResults` | Placements not served because organic results were insufficient to meet the required ad-to-organic ratio. |
+| `nonDeliverableInvalidTraffic` | Placements excluded due to invalid traffic detection. |
+| `nonDeliverablePagesWithUnknownProducts` | Placements on pages where no products could be identified. |
+| `nonDeliverablePlacements` | Total placements that could not serve an ad for any reason. |
+| `nonDeliverableTestPlacement` | Placements identified as test traffic and excluded from delivery. |
+| `nonDeliverableUnmappedCategories` | Placements where the product category could not be mapped to a known category. |
+| `placementClicks` | Clicks measured at the placement level (all products within the placement). |
+| `placementImpressions` | Impressions measured at the placement level. |
+| `placementImpressionsCTR` | Click-through rate at the placement level (placementClicks ÷ placementImpressions). |
+| `placementImpressionsRevenue` | Revenue attributed to placement-level impressions. |
+| `placementsWithCandidates` | Placements where at least one valid ad candidate was returned from the auction. |
+| `productClicks` | Clicks recorded on individual products within a placement. |
+| `productClicksRevenue` | Revenue attributed to product-level clicks. |
+| `productImpressions` | Impressions counted at the individual product level within a placement. |
+| `productImpressionsCTR` | Click-through rate at the product level (productClicks ÷ productImpressions). |
+| `revenue` | Total gross revenue from ad placements. |
+| `totalUnfilledPlacements` | Total placements not filled with an ad. |
+| `uncoveredBrokenPlacement` | Uncovered placements due to a broken or misconfigured placement. |
+| `uncoveredFilteredOutDemand` | Uncovered placements where all eligible demand was filtered out. |
+| `uncoveredNoDemandBrandedKeywordConquestingDisabled` | Uncovered branded keyword placements where keyword conquesting is disabled. |
+| `uncoveredNoDemandBrandedKeywordConquestingEnabled` | Uncovered branded keyword placements where conquesting is enabled but no demand exists. |
+| `uncoveredNoDemandOptOut` | Uncovered placements because the advertiser opted out of that inventory. |
+| `uncoveredNoDemandUnbrandedInventory` | Uncovered unbranded placements with no matching demand. |
+| `uncoveredNotPainted` | Uncovered placements that were not rendered on screen. |
+| `uncoveredSearchTermWithoutCategory` | Uncovered placements on search pages where no product category was matched. |
+| `uncoveredUnusedFormats` | Uncovered placements because no demand exists for the available ad format. |
+| `unfilledAdvertiserAuctionSettings` | Unfilled placements due to advertiser auction configuration restrictions. |
+| `unfilledCriteoAuctionSettings` | Unfilled placements due to Criteo auction configuration restrictions. |
+| `unfilledNotEnoughDemand` | Unfilled placements where eligible demand existed but was insufficient. |
+| `unfilledRetailerAuctionSettings` | Unfilled placements due to retailer auction configuration restrictions. |
+| `unfilledReturnedButNotPainted` | Placements where an ad was returned by the ad server but not rendered on screen. |
+| `unfilledTotalAuctionConsiderations` | Unfilled placements due to total auction consideration rules. |
+| `unfilledTotalAuctionSettings` | Unfilled placements due to overall auction settings. |
+| `unfilledUserOptOut` | Unfilled placements because the user opted out of personalized ads. |
+
+### Dimensions
+
+| Dimension | Description |
+|---|---|
+| `adServerType` | Ad server technology used to serve the placement. |
+| `campaignType` | Ad format of the campaign: `sponsoredProducts` or `onSiteDisplays`. Present on Unfilled Placements report. **Not the same concept as `campaignTypeName`**. |
+| `date` | Date of the reported events (YYYY-MM-DD format). |
+| `environment` | Environment in which the ad was served: `app`, `mobile web`, or `web`. |
+| `pageTypeName` | Type of retailer page where the ad was served. SSP name; corresponds to `pageType` in the DSP Performance report. |
+| `placementId` | Unique identifier of the ad placement slot on the retailer page. |
+| `placementName` | Name of the ad placement slot. |
+| `retailerCategoryId` | Retailer-specific category ID associated with the product. |
+| `retailerCategoryName` | Retailer-specific category name associated with the product. |
+| `retailerId` | Unique identifier of the retailer. |
+| `retailerName` | Name of the retailer. |
+| `servedCategory` | Retailer category actually served in the placement. |

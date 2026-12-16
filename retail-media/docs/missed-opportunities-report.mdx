@@ -18,7 +18,11 @@ This report identifies when line items exhaust their daily budget before the day
 
 ### 1. Submit the report request
 
-[→ `POST /retail-media/reports/missed-opportunities`](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareportsmissed-opportunities)
+```http
+POST /2026-07/retail-media/reports/missed-opportunities
+```
+
+[→ API Reference](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareportsmissed-opportunities)
 
 This endpoint is asynchronous — see [Async Patterns](/retail-media/docs/async-patterns).
 
@@ -77,9 +81,49 @@ A successful response has HTTP `200` with `data.attributes.status: success` and 
 | Data retention | 3 years |
 | File availability | 72 hours after generation |
 
-## Metrics & Dimensions
+## Metrics
 
-See [Metrics & Dimensions Reference](/retail-media/docs/metrics-dimensions-reference) for the full list of available fields for this report.
+Select metrics using the `metrics[]` array in your request. `metrics` is required.
+
+| Metric | Description |
+|--------|-------------|
+| `capoutHour` | Hour of the day when the line item exhausted its daily budget, on average, formatted as `HH:00` (e.g. `14:00` means budget was exhausted around 2pm on average). Returns the string `"No cap-out"` — not `null` or a numeric hour — for a day where the line item didn't cap out. |
+| `missedClicks` | Estimated clicks lost due to reduced auction participation. |
+| `missedImpressions` | Estimated impressions lost due to reduced auction participation. |
+| `missedSales` | Estimated revenue lost due to reduced auction participation, in the account's reporting currency. |
+| `missedSpend` | Estimated spend that would have occurred had the line item participated in all eligible auctions. |
+| `missedTraffic` | Percentage of the day's total eligible traffic the line item did not participate in. |
+| `daypartingScheduled` | Binary: whether dayparting was active at the time of the cap-out event. |
+| `totalSpend` | Total media spend for the line item. |
+| `roas` | Return on ad spend — revenue per unit of currency spent. |
+| `attributedSales` | Sales revenue attributed to the campaign per attribution settings. |
+| `impressions` | Impressions served. |
+| `clicks` | Clicks counted. |
+| `cpc` | Average cost per click. |
+| `cpm` | Average cost per 1,000 impressions. |
+| `ctr` | Click-through rate: clicks / impressions. |
+
+All "missed" estimates are modeled — they represent what the line item would have delivered had it participated in all eligible auctions.
+
+***
+
+## Dimensions
+
+Select grouping dimensions using the `dimensions[]` array in your request. `dimensions` is required.
+
+| Dimension | Description |
+|-----------|-------------|
+| `date` | Date events occurred. |
+| `accountId` | Account ID. |
+| `accountName` | Account name. |
+| `campaignId` | Campaign ID. |
+| `campaignName` | Campaign name. |
+| `lineItemId` | Line item ID. |
+| `lineItemName` | Line item name. |
+| `retailerId` | Retailer ID where the line item served. |
+| `retailerName` | Retailer name where the line item served. |
+| `buyType` | Buy type of the line item. |
+| `bidStrategy` | Bid strategy of the line item. |
 
 ## Common errors
 
@@ -90,3 +134,22 @@ See [Metrics & Dimensions Reference](/retail-media/docs/metrics-dimensions-refer
 | `400` | `startDate` older than 3 years | Use a more recent start date |
 | `404` | Invalid `reportId` | Check the ID returned from step 1 |
 | `410` | Report expired | Files expire after 72 hours — resubmit |
+
+## Migrating from `reportType: capout`
+
+Replace your existing call on `/reports/campaigns` or `/reports/line-items` with `POST /reports/missed-opportunities`. The underlying data is unchanged. Replace top-level `accountId` / `campaignId` / `lineItemId` with a `filters` object, add `dimensions[]` and `metrics[]`, make `startDate`/`endDate` date-only (`YYYY-MM-DD`), and remove `reportType: capout`.
+
+**Metric renames:**
+
+| Old name | New name |
+|----------|----------|
+| `capoutMissedClicks` | `missedClicks` |
+| `capoutMissedImpressions` | `missedImpressions` |
+| `capoutMissedSales` | `missedSales` |
+| `capoutMissedSpend` | `missedSpend` |
+| `capoutMissedTraffic` | `missedTraffic` |
+| `capoutHour` | `capoutHour` *(unchanged)* |
+
+**Dimension changes:**
+
+`daypartingScheduled` has moved from a dimension to a metric in this endpoint. Add it to your `metrics[]` array instead of `dimensions[]`.
