@@ -22,7 +22,11 @@ This guide covers submitting a Digital Shelf Intelligence report and downloading
 
 ### 1. Submit the report request
 
-[→ `POST /retail-media/insights/digital-shelf-intelligence`](/retail-media/experimental/reference/analytics/experimentalretail-mediainsightsdigital-shelf-intelligence)
+```http
+POST /experimental/retail-media/insights/digital-shelf-intelligence
+```
+
+[→ API Reference](/retail-media/experimental/reference/analytics/experimentalretail-mediainsightsdigital-shelf-intelligence)
 
 Provide `accountId`, `startDate`, `endDate`, `aggregationLevel`, and at least one `metrics` value. All five are required.
 
@@ -60,13 +64,21 @@ Save `data.id` from the response — this is the `insightId` used to poll for st
 
 ### 2. Poll for status
 
-[→ `GET /retail-media/insights/{insight-id}/status`](/retail-media/experimental/reference/analytics/experimentalretail-mediainsights-status)
+```http
+GET /experimental/retail-media/insights/{insight-id}/status
+```
+
+[→ API Reference](/retail-media/experimental/reference/analytics/experimentalretail-mediainsights-status)
 
 Poll until `data.attributes.status` is `success`. Retry on `pending`. On `failure`, the request was invalid — do not retry without changing the parameters.
 
 ### 3. Download the output
 
-[→ `GET /retail-media/insights/{insight-id}/output`](/retail-media/experimental/reference/analytics/experimentalretail-mediainsights-output)
+```http
+GET /experimental/retail-media/insights/{insight-id}/output
+```
+
+[→ API Reference](/retail-media/experimental/reference/analytics/experimentalretail-mediainsights-output)
 
 Returns the report in the format specified at submission. Output columns depend on `aggregationLevel`: brand-level groups across all SKUs; SKU-level reports per individual product.
 
@@ -87,3 +99,62 @@ A successful submission returns HTTP `200` with `data.attributes.status: pending
 | `aggregationLevel` | `brand` or `sku` |
 | Available metrics | `considerationIndex`, `listingPrice`, `pdpViewRank`, `salesIndex`, `salesRank`, `totalPdpPageViews`, `totalSalesOnline`, `totalSoldUnitsOnline` |
 | Regions | US, CA, UK only |
+
+---
+
+## Dimensions
+
+Dimensions describe how report data is grouped. The dimension set is fixed by `aggregationLevel` — clients do not provide a custom dimensions list.
+
+### Time dimensions
+
+| Dimension | Description |
+| --------- | ----------- |
+| `startDate` | Start of the reporting week (always a Monday) |
+| `endDate` | End of the reporting week (always a Sunday, inclusive) |
+
+### Retailer dimensions
+
+| Dimension | Description |
+| --------- | ----------- |
+| `retailerId` | Unique identifier for the retailer |
+| `retailerName` | Display name of the retailer |
+
+### Product & taxonomy dimensions
+
+| Dimension | Availability | Description |
+| --------- | ------------ | ----------- |
+| `category` | Brand & SKU | Product category |
+| `brandId` | Brand only | Unique identifier for the brand |
+| `brandName` | Brand only | Brand name |
+| `skuId` | SKU only | Retailer-specific SKU identifier |
+| `skuName` | SKU only | Retailer-specific product name |
+
+***
+
+## Metrics
+
+Metrics represent performance, sales, and visibility indicators. Availability varies by aggregation level.
+
+### Commercial performance
+
+| Metric | Availability | Description |
+| ------ | ------------ | ----------- |
+| `totalSalesOnline` | Brand & SKU | Total online sales, in the account's local currency |
+| `totalSoldUnitsOnline` | Brand & SKU | Total number of units sold online |
+| `listingPrice` | SKU only | Product listing price from the retailer catalog |
+
+### Visibility & ranking
+
+| Metric | Availability | Description |
+| ------ | ------------ | ----------- |
+| `totalPdpPageViews` | Brand & SKU | Total product detail page (PDP) views |
+| `pdpViewRank` | Brand & SKU | Rank of products by PDP views within the category |
+| `salesRank` | Brand & SKU | Rank of products by total sales within the category |
+
+### Performance indices
+
+| Metric | Availability | Description |
+| ------ | ------------ | ----------- |
+| `considerationIndex` | Brand & SKU | Relative PDP views per SKU vs. category benchmark. Values >1 indicate above benchmark. |
+| `salesIndex` | Brand & SKU | Relative sales per PDP view vs. category benchmark. Values >1 indicate above benchmark. |
