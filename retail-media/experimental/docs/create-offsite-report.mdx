@@ -18,7 +18,11 @@ This guide covers submitting an offsite performance report request and downloadi
 
 ### 1. Submit the offsite report request
 
-[→ `POST /retail-media/reports/offsite`](/retail-media/experimental/reference/analytics/experimentalretail-mediareportsoffsite)
+```http
+POST /experimental/retail-media/reports/offsite
+```
+
+[→ API Reference](/retail-media/experimental/reference/analytics/experimentalretail-mediareportsoffsite)
 
 Provide `accountIds`, `startDate`, `endDate`, and your desired `metrics` and `dimensions`. All four are required when using custom metrics/dimensions.
 
@@ -60,7 +64,11 @@ Save `data.id` from the response — this is the `reportId` used to poll for sta
 
 ### 2. Poll for status
 
-[→ `GET /2026-07/retail-media/reports/{reportId}/status`](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareports-status)
+```http
+GET /2026-07/retail-media/reports/{reportId}/status
+```
+
+[→ API Reference](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareports-status)
 
 Poll until `data.attributes.status` is `success`. Retry on `pending` or `running`. On `failure`, the request was invalid — do not retry without changing the parameters.
 
@@ -68,7 +76,11 @@ The `expiresAt` field in the response indicates when the report output will expi
 
 ### 3. Download the output
 
-[→ `GET /experimental/retail-media/reports/{reportId}/output`](/retail-media/experimental/reference/analytics/experimentalretail-mediareports-output)
+```http
+GET /experimental/retail-media/reports/{reportId}/output
+```
+
+[→ API Reference](/retail-media/experimental/reference/analytics/experimentalretail-mediareports-output)
 
 Returns the report data in the format specified at submission (`json`, `json-compact`, `json-newline`, or `csv`).
 
@@ -80,6 +92,25 @@ A successful submission returns HTTP `200` with a `data.id` (the `reportId`). Af
 
 ---
 
+## Offsite dimensions
+
+These dimensions are specific to offsite reports.
+
+<Warning>
+  Report level and report types are not applicable for offsite reporting.
+</Warning>
+
+| Dimension | Description | Example |
+|---|---|---|
+| `adFormatSize` | The format size of the placement ad, usually defined in width × height pixels. | `300x250` |
+| `billingType` | The ad strategy billing type. Typically Cost Per Click (CPC) or Cost Per Mille (CPM). | `CPC` |
+| `inventoryType` | Category of video ads not tied to video content. Seen in native feeds, slideshows, etc. | `In-content` |
+| `mediaType` | The type of creative asset used in the ad, such as Display or Video. | `Video` |
+| `publisher` | The domain of the publisher where the ad was rendered. | `example.com` |
+| `ssp` | The Supply-Side Platform (SSP) responsible for the ad event. | `Google Ad Manager` |
+
+---
+
 ## Constraints
 
 | Limit | Value |
@@ -87,5 +118,5 @@ A successful submission returns HTTP `200` with a `data.id` (the `reportId`). Af
 | Max date range | 100 days |
 | Max account IDs per request | 50 |
 | Report cache | At least 1 hour — check `expiresAt` in the status response |
-| Offsite-specific dimensions | `adFormatSize`, `billingType`, `inventoryType`, `mediaType`, `publisher`, `ssp` |
+| Offsite-specific dimensions | See [Offsite dimensions](#offsite-dimensions) |
 | `reportType` | Ignored when `metrics` and `dimensions` are provided |

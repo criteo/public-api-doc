@@ -20,7 +20,11 @@ The endpoint is asynchronous: submit a request, poll for status, then download t
 
 ### 1. Submit the fill rate request
 
-[→ `POST /retail-media/reports/fillrate`](/retail-media/experimental/reference/analytics/experimentalretail-mediareportsfillrate)
+```http
+POST /experimental/retail-media/reports/fillrate
+```
+
+[→ API Reference](/retail-media/experimental/reference/analytics/experimentalretail-mediareportsfillrate)
 
 Provide `supplyAccountIds`, `startDate`, `endDate`, `dimensions`, and `metrics`. Use `adServerType` to filter by ad server: `all`, `gam`, or `criteo`. Defaults to `all` if omitted.
 
@@ -49,13 +53,62 @@ Save `data.id` from the response — this is the `reportId` for the next steps.
 
 ### 2. Poll for status
 
-[→ `GET /2026-07/retail-media/reports/{reportId}/status`](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareports-status)
+```http
+GET /2026-07/retail-media/reports/{reportId}/status
+```
+
+[→ API Reference](/retail-media/v2026.07/reference/performance-reporting/2026-07retail-mediareports-status)
 
 Poll until `data.attributes.status` is `success`. Retry on `pending` or `running`. On `failure`, resubmit with corrected parameters.
 
 ### 3. Download the output
 
-[→ `GET /experimental/retail-media/reports/{reportId}/output`](/retail-media/experimental/reference/analytics/experimentalretail-mediareports-output)
+```http
+GET /experimental/retail-media/reports/{reportId}/output
+```
+
+[→ API Reference](/retail-media/experimental/reference/analytics/experimentalretail-mediareports-output)
+
+---
+
+## Unfilled Placements report
+
+Breaks down *why* placements went unfilled (no demand, blocked, uncovered search terms, and so on). Same asynchronous flow as the fill rate report above.
+
+```http
+POST /experimental/retail-media/reports/unfilled-placements
+```
+
+[→ API Reference](/retail-media/experimental/reference/analytics/experimentalretail-mediareportsunfilled-placements)
+
+Provide `supplyAccountIds`, `startDate`, `endDate`, `dimensions` (for example `adServerType`, `date`), and `metrics`. Select the unfilled reason metrics you need, such as `totalUnfilledPlacements`, `unfilledNotEnoughDemand`, `nonDeliverable*`, and `uncovered*`.
+
+<Info>
+  See the full list of supported unfilled reasons in [Metrics & Dimensions (Fill Rate Report)](/retail-media/experimental/docs/metrics-dimensions-fill-rate-report#fill-rate-unfilled-reasons).
+</Info>
+
+Poll for status and download the output as in steps 2 and 3 above.
+
+---
+
+## Slot-level metrics
+
+Placement-level fill rate counts a placement as filled if at least one ad rendered. For Sponsored Products, where one placement can host a grid or carousel of several slots, a placement configured for 10 slots with only 1 painted still counts as filled. These metrics expose slot-level inputs so you can measure how many slots are actually filled.
+
+| Metric | Description |
+|---|---|
+| `coveredSlots` | Sum of the ads returned across all deliverable placements. |
+| `deliverableSlotsInferred` | Inferred number of paintable slots across all deliverable placements. **Formula:** `deliverablePlacements` × `inferredMaxPaintableAds`. `inferredMaxPaintableAds` is the maximum product impressions observed for a placement over a rolling 24-hour window. It is modeled from observed impressions, not a directly logged signal. The value returned is the overall total across deliverable placements, not a per-placement value. |
+
+### Calculating slot fill rate
+
+The API does not return a slot fill rate or slot coverage rate. Calculate them from the raw metrics:
+
+- Slot fill rate against inferred slots: `coveredSlots` / `deliverableSlotsInferred`
+
+<Warning>
+  `deliverableSlotsInferred` is a modeled approximation, not an exact count of slots on the page. Do not treat it as an authoritative count when making supply-expansion decisions. Slot metrics are available from the reporting start date only; there is no historical backfill.
+</Warning>
 
 ---
 
