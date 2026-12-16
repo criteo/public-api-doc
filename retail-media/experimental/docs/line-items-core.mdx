@@ -22,7 +22,9 @@ This guide covers creating a line item under a campaign, updating its settings, 
 
 [→ `POST /retail-media/line-items`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items)
 
-Provide `name`, `retailerId`, and `campaignId`. The line item inherits its flight dates from the campaign schedule. For OnsiteDisplay, include `onsiteDisplayDetails`; omit it for SponsoredProducts.
+Provide `lineItemName`, `lineItemType`, `retailerId`, and `campaignId`. `lineItemType` (`OnsiteDisplay` or `SponsoredProduct`) must match the type of the campaign. The line item inherits its flight dates from the campaign schedule.
+
+Optionally set `defaultBid`, the adaptive bid before targeting multipliers, in the line item's currency. For `OnsiteDisplay`, you can add `onsiteDisplayDetails`: when you send it, `onsiteDisplayBuyType` is required and must match the campaign's buy type (`Auction`). Omit `onsiteDisplayDetails` for `SponsoredProduct`.
 
 ```bash
 curl -X POST "https://api.criteo.com/experimental/retail-media/line-items" \
@@ -30,17 +32,16 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/line-items" \
   -H "Content-Type: application/json" \
   -d '{
     "data": {
-      "type": "line-item",
+      "type": "LineItem",
       "attributes": {
-        "name": "Back-to-school display",
+        "lineItemType": "OnsiteDisplay",
+        "lineItemName": "Back-to-school display",
         "retailerId": "1141",
         "campaignId": "987654321",
-        "serveToOptOutUser": false,
+        "defaultBid": 3.5,
         "onsiteDisplayDetails": {
-          "isPaused": false,
-          "auctionDetails": {
-            "isDynamicMatch": true
-          }
+          "onsiteDisplayBuyType": "Auction",
+          "isPaused": false
         }
       }
     }
@@ -50,7 +51,7 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/line-items" \
 Save `data.id` from the response — this is the `lineItemId` used in all subsequent calls.
 
 <Warning>
-  If default budgets fail to set up after creation, the line item is renamed with a `[FAILED]` prefix and returns a budget error. Do not configure a `[FAILED]` line item further — delete and recreate it.
+  If the budgets or the default bid cannot be set up after the line item is created, the request fails and the line item is renamed with a `[FAILED]` prefix. Do not configure a `[FAILED]` line item further.
 </Warning>
 
 ### 2. Configure targets, products, and creatives
@@ -64,13 +65,15 @@ Add targeting, products, and creatives to the line item before submitting. See:
 
 [→ `PATCH /retail-media/line-items/{lineItemId}`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items-2)
 
-PATCH is partial — include only the fields to change. `campaignId` and `retailerId` cannot be changed after creation.
+PATCH is partial — include only the fields to change: `lineItemName`, `isPaused`, `serveToOptOutUser`, or `defaultBid`. `lineItemType` is required and must be the line item's existing type. For an Onsite Display line item, `onsiteDisplayDetails.onsiteDisplayBuyType` must be the existing buy type when you send `onsiteDisplayDetails`.
+
+To check the bid, get the minimum bid guidance with [→ `GET /retail-media/line-items/{lineItemId}/min-bid`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items-min-bid).
 
 ### 4. Retrieve the full line item view
 
 [→ `GET /retail-media/line-items/{lineItemId}`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items-1)
 
-Returns a consolidated view including `core`, `targeting`, `adContent`, and `bidding`. Inspect the top-level `warnings` array even on `200 OK` — a dependency failure sets the affected attribute to `null` and adds a warning rather than failing the whole request.
+Returns a consolidated view including `core` (with `defaultBid`), `targeting`, `targetingConfiguration`, and `adContent` (products and creatives). Inspect the top-level `warnings` array even on `200 OK` — a dependency failure sets the affected attribute to `null` and adds a warning rather than failing the whole request.
 
 ### 5. Submit for retailer review
 
@@ -84,7 +87,7 @@ After submission, reviewable fields show status `In Review`. The retailer approv
 
 ## Verify
 
-A successful create returns HTTP `200` with the new `lineItemId` in `data.id`. A successful submit returns HTTP `204` with no body. After submission, `data.attributes.core` from a GET will reflect the pending approval status on each reviewable field.
+A successful create returns HTTP `201` with the new line item ID in `data.id`. A successful submit returns HTTP `204` with no body. After submission, `data.attributes.core` from a GET will reflect the pending approval status on each reviewable field.
 
 ---
 
@@ -92,8 +95,10 @@ A successful create returns HTTP `200` with the new `lineItemId` in `data.id`. A
 
 | Limit | Value |
 |---|---|
-| `campaignId`, `retailerId` | Immutable after creation |
-| `isDynamicMatch` | Cannot revert from `true` to `false`; cannot change once the line item is approved |
+| `campaignId`, `retailerId`, `lineItemType`, buy type | Immutable after creation |
+| `lineItemType` | Required on create and update; must match the campaign type |
+| `onsiteDisplayBuyType` | Required in `onsiteDisplayDetails`; `Auction` only |
+| `defaultBid` | Greater than `0` and less than `10000000000` |
 | Submit requirements | At least one product, one creative, and one page type must be configured |
-| `name` | 2–255 characters after trimming, unique within the campaign |
-| `onsiteDisplayDetails` | OnsiteDisplay campaigns only — omit for SponsoredProducts |
+| `lineItemName` | 2–255 characters after trimming, unique within the campaign |
+| `onsiteDisplayDetails` | `OnsiteDisplay` only — omit for `SponsoredProduct` |

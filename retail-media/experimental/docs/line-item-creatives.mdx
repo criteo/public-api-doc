@@ -21,7 +21,7 @@ This guide covers linking creatives and their product collections to a line item
 
 [→ `POST /retail-media/line-items/{line-item-id}/creatives/upsert`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items-creativesupsert)
 
-Provide `creativeType: AuctionCreative` and an array of `auctionCreativeDetails.lineItemCreatives`. Each entry needs a `creative.id` and a `creativeProductCollections` array — send an empty array when using Dynamic Match.
+Provide a `lineItemCreatives` array. Each entry needs a `creative.id` and a `creativeProductCollections` array — send an empty array when using Dynamic Match.
 
 ```bash
 curl -X POST "https://api.criteo.com/experimental/retail-media/line-items/112233445566778899/creatives/upsert" \
@@ -31,23 +31,20 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/line-items/112233
     "data": {
       "type": "UpsertLineItemCreativesInput",
       "attributes": {
-        "creativeType": "AuctionCreative",
-        "auctionCreativeDetails": {
-          "lineItemCreatives": [
-            {
-              "creative": { "id": "creative-123" },
-              "creativeProductCollections": [
-                {
-                  "isMandatory": false,
-                  "products": [
-                    { "id": "sku-12345" },
-                    { "id": "sku-67890" }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
+        "lineItemCreatives": [
+          {
+            "creative": { "id": "creative-123" },
+            "creativeProductCollections": [
+              {
+                "isMandatory": false,
+                "products": [
+                  { "id": "sku-12345" },
+                  { "id": "sku-67890" }
+                ]
+              }
+            ]
+          }
+        ]
       }
     }
   }'
@@ -73,7 +70,7 @@ Pass up to 20 `creativeIds`. Removing a creative disassociates it from the line 
 
 ## Verify
 
-A successful upsert returns HTTP `200` with the associated creatives in `auctionCreativeDetails.lineItemCreatives` and their `approvalStatus: Unsubmitted`. After retailer approval, `approvalStatus` becomes `Approved`. A successful delete returns HTTP `200` — use a fetch to confirm the resulting state.
+A successful upsert returns HTTP `200` with the associated creatives in `lineItemCreatives`, their `approvalStatus: Unsubmitted`, and the line item's `mediaType`. After retailer approval, `approvalStatus` becomes `Approved`. A successful delete returns HTTP `200` — use a fetch to confirm the resulting state.
 
 ---
 
@@ -82,7 +79,6 @@ A successful upsert returns HTTP `200` with the associated creatives in `auction
 | Limit | Value |
 |---|---|
 | Max creatives per line item | 20 |
-| `creativeType` | `AuctionCreative` only — must match the line item buy type |
 | Media type | All creatives on a line item must share the same media type (`Display` or `Video`) |
 | Upsert behavior | Updates existing association if `creative.id` already linked; does not duplicate |
 | Product collections | The supplied array replaces existing collections per creative — not appended |
