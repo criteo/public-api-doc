@@ -51,6 +51,21 @@ POST /stats/realtime-reports/export
 
 The request creates a report job and returns a `reportId`. Use this ID to check the job status and download the report.
 
+```json
+{
+  "data": {
+    "type": "ReportJobStatus",
+    "attributes": {
+      "reportId": "e0893b6b-be25-477f-9ca3-e6e8c8ec9e30",
+      "status": "pending",
+      "message": null
+    }
+  }
+}
+```
+
+The status endpoint in step 2 returns the same structure.
+
 ### 2. Check the report status
 
 ```http
@@ -73,6 +88,26 @@ GET /stats/realtime-reports/{reportId}
 
 ```
 Call this endpoint after the report status is `done`. The response contains the generated report in the requested file format.
+
+With `fileFormat` set to `json`, the report is wrapped in `data` → `attributes`. This example is grouped by `advertiserId`, `adSetId`, and `sellerId`:
+
+```json
+{
+  "data": {
+    "type": "RealtimeProductReportData",
+    "attributes": {
+      "columns": ["advertiserId", "adSetId", "sellerId", "impressions", "clicks", "cost"],
+      "data": [
+        [123456, 789012, 345678, 15230, 412, 1236.5],
+        [123456, 789012, 345679, 8410, 197, 591.25]
+      ],
+      "rows": 2
+    }
+  }
+}
+```
+
+With `fileFormat` set to `csv` (the default), the response is a CSV file with one header row and the same columns.
 
 ## Build the request
 
@@ -115,8 +150,9 @@ The request uses the `RealTimeProductReportJob` type.
 | `currency` | No | Currency used for monetary values. The default is the local currency. |
 | `fileFormat` | No | Output format: `csv` or `json`. The default is `csv`. |
 
-> [!NOTE]
-> Use either `startDate` and `endDate`, or `lookbackWindow`. Don't combine a date range with `lookbackWindow`.
+<Note>
+Use either `startDate` and `endDate`, or `lookbackWindow`. Don't combine a date range with `lookbackWindow`.
+</Note>
 
 ## Choose dimensions
 

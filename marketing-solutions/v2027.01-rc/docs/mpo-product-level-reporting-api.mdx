@@ -11,7 +11,7 @@ The API reports impressions, clicks, and cost. It does not provide conversion me
 
 > **Note:** Product Reporting data is available through a one-year rolling retention window.
 
-For seller-level or campaign-level reporting, use [Standard Reporting v2](/marketing-solutions/v2027.01-rc/docs/mpo-statistics-api-v2). For lower-latency product monitoring, use the [Real-Time Monitoring](/marketing-solutions/v2027.01-rc/docs/mpo-real-time-asynchronous-api).
+For seller-level or campaign-level reporting, use [Standard Reporting v2](/marketing-solutions/v2027.01-rc/docs/mpo-statistics-api-v2). For lower-latency product monitoring, use [Real-Time Monitoring](/marketing-solutions/v2027.01-rc/docs/mpo-real-time-asynchronous-api).
 
 ## Before you start
 
@@ -19,9 +19,11 @@ Make sure you have:
 
 - Access to the advertiser you want to report on.
 - The `MarketingSolutions_Analytics_Read` scope.
-- The advertiser IDs, and any campaign, ad set, or seller IDs you want to filter on.
+- The advertiser IDs, and any campaign or ad set IDs you want to filter on.
 
-Product Reporting supports Multi-Seller and Single-Seller campaigns.
+Product Reporting supports Multi-Seller, Single-Seller, and MPO Pro campaigns.
+
+For Multi-Seller campaigns, cost is billed per click at the seller’s cost per click (CPC). For Single-Seller and MPO Pro campaigns, cost is billed per impression.
 
 The API uses an asynchronous export workflow. You create a report job, check its status, and download the report when it is ready.
 
@@ -40,7 +42,7 @@ Use Product Reporting to:
 
 For seller-level or campaign-level reporting, use [Standard Reporting v2](/marketing-solutions/v2027.01-rc/docs/mpo-statistics-api-v2).
 
-For lower-latency product monitoring, use the [Real-Time Monitoring](/marketing-solutions/v2027.01-rc/docs/mpo-real-time-asynchronous-api).
+For lower-latency product monitoring, use [Real-Time Monitoring](/marketing-solutions/v2027.01-rc/docs/mpo-real-time-asynchronous-api).
 
 ## How it works
 
@@ -96,7 +98,6 @@ The request body uses the following structure:
 | `advertiserIds` | string array | Yes | Advertiser account IDs. You can provide up to five values. |
 | `campaignIds` | string array | No | Filters by marketing campaign. This filter is primarily useful for MPO Pro. You can provide up to 10 values. |
 | `adSetIds` | string array | No | Filters by ad set. For Multi-Seller and Single-Seller campaigns, these are the IDs that legacy APIs call `campaignId`. You can provide up to 10 values. |
-| `sellerIds` | string array | No | Filters by seller. You can provide up to 10 values. |
 | `dimensions` | string array | No | Dimensions used to group the report. |
 | `metrics` | string array | No | Metrics included in the report. |
 | `startDate` | string | Yes | Start of the reporting interval in ISO 8601 UTC format. It cannot be more than one year in the past or earlier than August 28, 2026. |
@@ -115,7 +116,7 @@ This endpoint returns the current status of a report job.
 ```json
 {
   "data": {
-    "type": "ExportJobStatus",
+    "type": "ReportJobStatus",
     "attributes": {
       "reportId": "e0893b6b-be25-477f-9ca3-e6e8c8ec9e30",
       "status": "pending",
