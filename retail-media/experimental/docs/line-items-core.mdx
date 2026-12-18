@@ -33,7 +33,7 @@ This endpoint replaces the following type-specific creation routes, which remain
 
 ## Get a Line Item
 
-Retrieves a consolidated view of a line item: its core fields, targeting, and ad content (products and creatives).
+Retrieves a consolidated view of a line item, including its core fields, targets, targeting configuration, and ad content (products and creatives).
 
 <EndpointBadge method="get">
 ```http
@@ -55,6 +55,9 @@ All attributes below are nested under `data.attributes`.
 | --- | --- | --- |
 | `core` | object | Core line item fields. Same shape as the `line-item` resource attributes returned by [Create](#create-a-line-item-core) and [Update](#update-a-line-item-core), always present when the request succeeds. |
 | `targeting` | object | Targets configured for the line item. See [Targeting](/retail-media/experimental/docs/line-item-targets#target-attributes) for the `targets[]` field descriptions. |
+| `targetingConfiguration` | object (optional) | Keyword strategy and frequency cap for the line item. See [Targeting Configuration](/retail-media/experimental/docs/line-item-targeting-configuration#targeting-configuration-attributes). |
+| `targetingConfiguration.conquesting.keywordStrategy` | string | The line item's keyword targeting strategy. |
+| `targetingConfiguration.frequencyCapping` | object (optional) | The configured cap, with `cappingCount` and `cappingDurationType`. Present when a cap is configured. |
 | `adContent` | object | Ad content associated with the line item. Omitted only when both `products` and `creatives` are unavailable. |
 | `adContent.products` | object | Products in the line item's product pool. |
 | `adContent.products.productType` | string | Type of products: `DisplayProduct` or `SponsoredProduct`. |
@@ -113,6 +116,15 @@ curl -L -X GET \
             }
           }
         ]
+      },
+      "targetingConfiguration": {
+        "conquesting": {
+          "keywordStrategy": "GenericAndBranded"
+        },
+        "frequencyCapping": {
+          "cappingCount": 3,
+          "cappingDurationType": "Day"
+        }
       },
       "adContent": {
         "products": {
