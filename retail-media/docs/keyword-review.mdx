@@ -1,0 +1,73 @@
+---
+title: Review Keywords
+description: How retailers find Sponsored Products line items with keywords waiting for review, and approve or reject those keywords.
+---
+
+Advertisers add keywords to their Sponsored Products line items. Keywords are reviewed automatically first; those the system can't decide go to manual review by the retailer or by Criteo. This guide is for retailer users who review keywords themselves. By the end, you will have approved or rejected the keywords waiting for review on a line item.
+
+---
+
+## Prerequisites
+
+- **Retailer access**: a retailer user with rights on the retailer account. Advertiser accounts can't use these endpoints.
+- **Auth scope**: `RetailMedia_Campaign_Read` to list keywords; `RetailMedia_Campaign_Manage` to review them — see [App Scopes](/retail-media/docs/app-scopes)
+- **Account ID** (`account-id`): the retailer account
+
+---
+
+## Steps
+
+### 1. Find line items with keywords to review
+
+[→ `GET /retail-media/accounts/{account-id}/keywords/in-review-report`](/retail-media/v2026.07/reference/keywords/2026-07retail-mediaaccounts-keywordsin-review-report)
+
+Returns the line items that have keywords waiting for review, with their campaign, account, retailer, and the number of keywords to review (`countKeywords`). Paginate with `limit` and `offset`.
+
+### 2. List a line item's keywords
+
+[→ `GET /retail-media/line-items/{id}/keywords`](/retail-media/v2026.07/reference/keywords/2026-07retail-medialine-items-keywords)
+
+Each keyword has a `reviewState`. Keywords waiting for your decision are `InReview`.
+
+### 3. Approve or reject keywords
+
+[→ `POST /retail-media/line-items/{line-item-id}/keywords/review`](/retail-media/v2026.07/reference/keywords/2026-07retail-medialine-items-keywordsreview)
+
+Send each keyword's `phrase` with the `reviewState` to set: `Approved`, `Rejected`, or `InReview`.
+
+```bash
+curl -X POST "https://api.criteo.com/2026-07/retail-media/line-items/9876543210987654/keywords/review" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "attributes": {
+        "keywords": [
+          { "phrase": "camping tent", "reviewState": "Approved" },
+          { "phrase": "cheap tent", "reviewState": "Rejected" }
+        ]
+      }
+    }
+  }'
+```
+
+---
+
+## Verify
+
+A successful review returns HTTP `200` with the keywords and the `reviewState` you set. List the line item's keywords again: the reviewed keywords show `Approved` or `Rejected`.
+
+---
+
+## Constraints
+
+| Limit | Value |
+|---|---|
+| Who can review | Retailer users with rights on the retailer account |
+| `reviewState` values you can set | `Approved`, `Rejected`, `InReview` |
+| `reviewState` values returned | `InReview`, `Recommended`, `Approved`, `AutoApproved`, `Rejected`, `AutoRejected` |
+| Keywords per review request | At least 1 |
+| Review report page size | `limit` from 1 to 50, default 25 |
+| Effect on bids | A keyword bid applies only once its keyword is approved |
+
+For how advertisers add keywords and set bids, see [Optimize Keyword Bids](/retail-media/docs/optimize-keyword-bids).

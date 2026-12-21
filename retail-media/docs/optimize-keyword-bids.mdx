@@ -11,7 +11,7 @@ Keywords control which shopper search phrases trigger your Sponsored Products li
 
 - Authenticated with scopes `RetailMedia_Campaign_Read` (read calls) and `RetailMedia_Campaign_Manage` (write calls) — see [App Scopes](/retail-media/docs/app-scopes)
 - Line item ID (`lineItemId`) and retailer ID (`retailerId`)
-- `keywordStrategy` set on the line item at creation or via PATCH — controls which keyword types are served (`conquesting`, `genericAndBranded`, `genericBrandedAndConquesting`)
+- `keywordStrategy` is optional and can only be set when the line item is created. It sets which kinds of keywords the line item targets: generic and branded (`genericAndBranded`), conquesting, meaning competitors' brand names (`conquesting`), or both (`genericBrandedAndConquesting`).
 
 ## Steps
 
@@ -72,15 +72,23 @@ curl -X POST "https://api.criteo.com/2026-07/retail-media/line-items/98765432109
 |---|---|
 | `PositiveExactMatch` | Triggers the ad when the shopper searches this exact phrase |
 | `NegativeExactMatch` | Excludes this exact phrase |
-| `NegativeBroadMatch` | Excludes variants and close matches |
+| `NegativeBroadMatch` | Blocks any search that contains the keyword, including plurals, word endings, and synonyms. For example, a negative `shoes` blocks `shoe` and `red running shoes`. Misspellings are not blocked |
 
 ---
+
+These negative keywords replace the legacy Negative Keyword Targeting endpoints.
 
 ### 3. Set bid overrides
 
 [→ `POST /retail-media/line-items/{lineItemId}/keywords/set-bid`](/retail-media/v2026.07/reference/keywords/2026-07retail-medialine-items-keywordsset-bid)
 
 Set a per-keyword bid by phrase. Setting `bid: null` removes the override and falls back to the line item's default bid.
+
+Keyword bids work on keywords you add and on automatic keywords (called recommended keywords in the 2026-07 API), on manual line items only. A keyword bid must be at least the retailer's minimum bid, and it applies only once its keyword is approved: bids on keywords in review or rejected have no effect.
+
+<Warning>
+  Keyword bids don't apply to adaptive line items. The API accepts them but ignores them. In 2027-01 and Experimental, keyword multipliers on targets (`bidMultiplier`) do that job; 2026-07 has page-type multipliers only. A keyword multiplier works only on keywords you add yourself: an automatic keyword gets one only once you add it as a manual keyword.
+</Warning>
 
 ```bash
 curl -X POST "https://api.criteo.com/2026-07/retail-media/line-items/9876543210987654/keywords/set-bid" \
@@ -100,15 +108,9 @@ curl -X POST "https://api.criteo.com/2026-07/retail-media/line-items/98765432109
 
 ---
 
-### 4. Handle keyword review
+### 4. Keyword review
 
-Some retailers require keyword approval before keywords go live. Check which line items have keywords pending review:
-
-[→ `GET /retail-media/accounts/{accountId}/keywords/in-review-report`](/retail-media/v2026.07/reference/keywords/2026-07retail-mediaaccounts-keywordsin-review-report)
-
-To approve or reject keywords on a specific line item:
-
-[→ `POST /retail-media/line-items/{lineItemId}/keywords/review`](/retail-media/v2026.07/reference/keywords/2026-07retail-medialine-items-keywordsreview)
+Keywords are reviewed automatically first. Those the system can't decide go to manual review by the retailer or by Criteo, which the advertiser doesn't control. Retailers that review keywords themselves use [Review Keywords](/retail-media/docs/keyword-review).
 
 ---
 
