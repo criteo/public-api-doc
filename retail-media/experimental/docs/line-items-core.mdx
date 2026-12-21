@@ -11,8 +11,6 @@ This guide covers creating a line item under a campaign, updating its settings, 
 
 - **Auth scope**: `RetailMedia_Campaign_Manage` (create and update), `RetailMedia_Campaign_Read` (read) — see [Authentication](/retail-media/experimental/docs/authentication)
 - **Campaign ID**: an existing campaign ID (`SponsoredProducts Auction` or `OnsiteDisplay Auction` with automatic budgets)
-- **Retailer ID**: must match the campaign's retailer if one is set
-- Before submitting: at least one product, one creative, and one page type must be configured on the line item
 
 ---
 
@@ -56,7 +54,13 @@ Save `data.id` from the response — this is the `lineItemId` used in all subseq
 
 ### 2. Configure targets, products, and creatives
 
-Add targeting, products, and creatives to the line item before submitting. See:
+Add the following to the line item:
+
+- **Products**: required for both ad formats.
+- **Targeting**: optional for Sponsored Products, required for Onsite Display.
+- **Creatives**: required for Onsite Display only.
+
+For more information, see:
 - [Configure Line Item Targets](/retail-media/experimental/docs/line-item-targets)
 - [Manage Line Item Products](/retail-media/experimental/docs/line-item-products)
 - [Manage Line Item Creatives](/retail-media/experimental/docs/line-item-creatives)
@@ -75,13 +79,13 @@ To check the bid, get the minimum bid guidance with [→ `GET /retail-media/line
 
 Returns a consolidated view including `core` (with `defaultBid`), `targeting`, `targetingConfiguration`, and `adContent` (products and creatives). Inspect the top-level `warnings` array even on `200 OK` — a dependency failure sets the affected attribute to `null` and adds a warning rather than failing the whole request.
 
-### 5. Submit for retailer review
+### 5. Submit the line item
 
 [→ `POST /retail-media/line-items/{lineItemId}/submit`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items-submit)
 
-Sends the line item's reviewable configuration (keywords, categories, products, creatives) to the retailer's Line Item Review Center. Include an optional `comment` to give the retailer context.
+Submits the line item for activation. Depending on the ad format, some configurations, such as keywords, categories, and creatives, require the retailer's review and are activated only after approval. Include an optional `comment` to give the retailer context.
 
-After submission, reviewable fields show status `In Review`. The retailer approves or rejects them. Only approved line items can serve ads.
+To see which configurations are under review, [retrieve the full line item view](#4-retrieve-the-full-line-item-view).
 
 ---
 
@@ -99,6 +103,6 @@ A successful create returns HTTP `201` with the new line item ID in `data.id`. A
 | `lineItemType` | Required on create and update; must match the campaign type |
 | `onsiteDisplayBuyType` | Required in `onsiteDisplayDetails`; `Auction` only |
 | `defaultBid` | Greater than `0` and less than `10000000000` |
-| Submit requirements | At least one product, one creative, and one page type must be configured |
+| Submit requirements | Products for both ad formats; for Onsite Display, also targeting and creatives |
 | `lineItemName` | 2–255 characters after trimming, unique within the campaign |
 | `onsiteDisplayDetails` | `OnsiteDisplay` only — omit for `SponsoredProduct` |

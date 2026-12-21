@@ -30,15 +30,13 @@ Set the following fields:
 - **Required**: `campaignName`, `campaignType`, `buyType`, `objective`, `budgetDetails`, and `scheduleDetails`
 - **Optional**: `regulatedCategory`, `billByRetailerId`, `attributionSettings`, `companyName`, `onBehalfCompanyName`, and `drawableBalanceIds`
 
-<Note>
-  - `campaignType`, `buyType`, `objective`, `regulatedCategory`, and `billByRetailerId` cannot be changed after they have been set.
-  - In `scheduleDetails`, `endDate` is required for both Sponsored Products and Onsite Display. The indefinite end date `9999-12-30T00:00:00Z` is accepted for Sponsored Products but not for Onsite Display. Any other value is treated as a real end date.
-</Note>
+**Key information**
 
-**Objectives**
+- `campaignType`, `buyType`, `objective`, `regulatedCategory`, and `billByRetailerId` cannot be changed after they are set.
+- The valid `objective` values and `endDate` rules depend on the campaign type. See [Constraints](#constraints).
+- `data.id` is the `campaignId` used to create line items and for future updates.
 
-- Three objectives are available for Sponsored Products: `Clicks`, `Conversion`, or `Revenue`.
-- One objective is available for Onsite Display: `Impressions`.
+**Example: creating a Sponsored Products campaign**
 
 ```bash
 curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/4567891234567891/campaigns" \
@@ -63,9 +61,9 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/45678912
   }'
 ```
 
-For example, to create an Onsite Display campaign instead, set `"campaignType": "OnsiteDisplay"` and `"objective": "Impressions"`. All other required fields are the same.
+To create an Onsite Display campaign instead, set `"campaignType": "OnsiteDisplay"` and `"objective": "Impressions"`. All other required fields are the same.
 
-Save `data.id` from the response — this is the `campaignId` used to create line items and for future updates.
+From the response, save `data.id`: this is the `campaignId` used to create line items and for future updates.
 
 ### 2. Update a campaign
 
@@ -103,8 +101,8 @@ Filter by `campaignIdFilter`, `campaignTypeFilter`, `buyTypeFilter`, `campaignSt
 | `campaignType` | `SponsoredProducts`, `OnsiteDisplay` | Cannot be changed after creation |
 | `objective` | `SponsoredProducts`: `Clicks`, `Conversion`, `Revenue`<br/>`OnsiteDisplay`: `Impressions` | Cannot be changed after creation |
 | `endDate` | Required for both types | `9999-12-30T00:00:00Z` (indefinite) is accepted for `SponsoredProducts` and refused for `OnsiteDisplay` |
-| Budget setting | `OnsiteDisplay`: campaign level only<br/>`SponsoredProducts`: campaign and line item level | `OnsiteDisplay` line items have no budget or pacing controls |
+| Budget setting | Campaign level only, for both `SponsoredProducts` and `OnsiteDisplay` | Line items have no budget or pacing controls |
 | `campaignName` | Up to 255 characters | |
 | `budgetDetails.memo` | Up to 250 characters | |
-| `companyName` / `onBehalfCompanyName` | Max 255 characters | Relevant only for supply accounts in Europe. To clear a value on update, send `{ "value": null }`; omitting the field leaves the stored value unchanged |
+| `companyName` / `onBehalfCompanyName` | Up to 255 characters | Relevant only for supply accounts in Europe. To clear a value on update, send `{ "value": null }`; omitting the field leaves the stored value unchanged |
 | `drawableBalanceIds` | Balance IDs the campaign draws from | Always empty in search results — fetch the campaign to retrieve them. See [Balance Management](/retail-media/docs/balances) |
