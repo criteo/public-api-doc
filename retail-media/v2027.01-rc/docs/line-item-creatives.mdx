@@ -1,0 +1,84 @@
+---
+title: Manage Line Item Creatives
+description: How to associate, update, and remove creatives from an Onsite Display Auction line item.
+---
+
+This guide covers linking creatives and their product collections to a line item, and removing them. By the end, creatives will be associated and submitted as part of [line item review](/retail-media/v2027.01-rc/docs/line-items-core#5-submit-the-line-item).
+
+---
+
+## Prerequisites
+
+- **Auth scope**: `RetailMedia_Campaign_Manage` for upsert/delete, `RetailMedia_Campaign_Read` for fetch — see [Authentication](/retail-media/v2027.01-rc/docs/authentication)
+- **Line item ID**: an existing OnsiteDisplay Auction `lineItemId` from [Create and Submit a Line Item](/retail-media/v2027.01-rc/docs/line-items-core)
+- **Creative IDs**: creatives accessible to the line item's account and retailer — from [creative search](/retail-media/v2027.01-rc/docs/search-enriched-creatives)
+
+---
+
+## Steps
+
+### 1. Associate creatives
+
+[→ `POST /retail-media/line-items/{line-item-id}/creatives/upsert`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items-creativesupsert)
+
+Provide a `lineItemCreatives` array. Each entry needs a `creative.id` and a `creativeProductCollections` array — send an empty array when using Dynamic Match.
+
+```bash
+curl -X POST "https://api.criteo.com/2027-01/retail-media/line-items/112233445566778899/creatives/upsert" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "type": "UpsertLineItemCreativesInput",
+      "attributes": {
+        "lineItemCreatives": [
+          {
+            "creative": { "id": "creative-123" },
+            "creativeProductCollections": [
+              {
+                "isMandatory": false,
+                "products": [
+                  { "id": "sku-12345" },
+                  { "id": "sku-67890" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }'
+```
+
+<Warning>
+  Products listed in `creativeProductCollections` are automatically added to the line item's product pool if not already present — subject to the same catalog validation as [adding products directly](/retail-media/v2027.01-rc/docs/line-item-products). The `creativeProductCollections` array **replaces** the existing collections for each creative on every upsert call.
+</Warning>
+
+### 2. Fetch line item creatives
+
+[→ `GET /retail-media/line-items/{line-item-id}/creatives`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items-creatives)
+
+Returns all associated creatives with their `approvalStatus` and product collections. The same `creative.id` may appear twice when both an approved and a proposed revision are associated — use `creative.modifiedAt` to distinguish them.
+
+### 3. Remove creatives
+
+[→ `POST /retail-media/line-items/{line-item-id}/creatives/delete`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items-creativesdelete)
+
+Pass up to 20 `creativeIds`. Removing a creative disassociates it from the line item — it does not delete the creative resource. IDs not associated with the line item generate an `unmatched-creative-id` warning but the request still removes matched IDs.
+
+---
+
+## Verify
+
+A successful upsert returns HTTP `200` with the associated creatives in `lineItemCreatives`, their `approvalStatus: Unsubmitted`, and the line item's `mediaType`. After retailer approval, `approvalStatus` becomes `Approved`. A successful delete returns HTTP `200` — use a fetch to confirm the resulting state.
+
+---
+
+## Constraints
+
+| Limit | Value |
+|---|---|
+| Max creatives per line item | 20 |
+| Media type | All creatives on a line item must share the same media type (`Display` or `Video`) |
+| Upsert behavior | Updates existing association if `creative.id` already linked; does not duplicate |
+| Product collections | The supplied array replaces existing collections per creative — not appended |
