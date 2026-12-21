@@ -1,9 +1,9 @@
 ---
 title: Get Budget Capout History
-description: How to retrieve the timestamps when line items hit their budget cap in the past 3 days.
+description: How to retrieve the most recent times line items ran out of budget, by budget type.
 ---
 
-Retrieves "Budget Hit" events — when a line item's budget was fully consumed — over the past 3 days. Use this to diagnose pacing issues, over-delivery patterns, or validate campaign strategy effectiveness.
+Retrieves "Budget Hit" events — when a line item's budget was fully consumed — for each budget type. These times match the ones shown in the Commerce Max and Commerce Yield interfaces. Use this to diagnose pacing issues, over-delivery patterns, or validate campaign strategy effectiveness.
 
 ---
 
@@ -42,7 +42,33 @@ curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/45678912
 
 ## Verify
 
-A successful response returns HTTP `200` with `data.attributes.lineItemBudgetCapOutHistories`. Each entry includes `lineItemId` and `capoutTimes`, with keys for each requested budget type (e.g., `capoutTimes.daily`). If a line item had no capout events in the window for a given budget type, that entry is simply absent from the response.
+A successful response returns HTTP `200` with `data.attributes.lineItemBudgetCapOutHistories`. Each entry includes `lineItemId` and `capoutTimes`, with keys for each requested budget type (e.g., `capoutTimes.daily`). If a line item had no capout events for a given budget type, that entry is simply absent from the response.
+
+Example response:
+
+```json
+{
+  "data": {
+    "type": "LineItemBudgetCapOutHistoryResponse",
+    "attributes": {
+      "lineItemBudgetCapOutHistories": [
+        {
+          "lineItemId": "12345",
+          "capoutTimes": {
+            "daily": [
+              "2025-06-13T17:28:13+00:00",
+              "2025-06-12T17:52:24+00:00",
+              "2025-06-11T15:49:44+00:00"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "warnings": [],
+  "errors": []
+}
+```
 
 <Warning>
   `capoutTimes` keys are **lowercase** (`daily`, `hourly`, `monthly`, `total`). A prior breaking change reverted them from PascalCase in October 2026 — update any code that reads these keys.
@@ -55,8 +81,10 @@ A successful response returns HTTP `200` with `data.attributes.lineItemBudgetCap
 | Limit | Value |
 |---|---|
 | Max line items per request | 50 |
-| Lookback window | 3 days |
-| `budgetTypes` | `Total`, `Daily`, `Monthly`, `Hourly` (case-insensitive) |
+| History returned | The 3 most recent cap-outs for each budget type, however long ago they happened. For monthly budgets, that is usually the last 3 months in which the line item ran out of budget |
+| `budgetTypes` | `Total`, `Daily`, `Monthly`, `Hourly` (case-insensitive). `Total` covers the whole life of the line item |
 | `Hourly` | Display line items only — not applicable to Sponsored Products |
-| `Daily`, `Monthly` | Sponsored Products line items — returns the most recent 3 events within the window |
+| `Daily`, `Monthly` | Sponsored Products line items |
 | Partial results | If no capout data exists for a budget type or line item, that entry is omitted (not an error) |
+
+To estimate the delivery lost after a cap-out, see [Analyze Missed Opportunities](/retail-media/docs/missed-opportunities-report).
