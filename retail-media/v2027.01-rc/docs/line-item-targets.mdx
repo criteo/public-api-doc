@@ -1,6 +1,6 @@
 ---
 title: Configure Line Item Targets
-description: How to add, update, and remove keyword, page type, and category targets for a line item.
+description: How to add, update, and remove keyword, page type, and category targets for a line item, and set its keyword strategy and frequency cap.
 ---
 
 This guide covers creating targets that control where and how a line item serves — keywords, page types, and categories. By the end, you will have targeting configured and the targets submitted as part of [line item review](/retail-media/v2027.01-rc/docs/line-items-core#5-submit-the-line-item).
@@ -78,6 +78,19 @@ Copy the target resources from a GET response without changes and pass them to d
   Deleting a PageType target can cascade-remove any Category targets that were attached only to that page type. The response includes a `category-targets-removed-with-page-type` warning when this happens.
 </Warning>
 
+### 5. Set the keyword strategy and frequency cap
+
+[→ `GET /retail-media/line-items/{lineItemId}/targeting-configuration`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items-targeting-configuration)
+
+[→ `PATCH /retail-media/line-items/{lineItemId}/targeting-configuration`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items-targeting-configuration-1)
+
+Settings that apply to the whole line item, rather than to one target, are in its targeting configuration:
+
+- `conquesting.keywordStrategy`: which kinds of keywords the line item targets. New line items use `GenericAndBranded`.
+- `frequencyCapping`: how many times a user can see the line item's ads per session or per day. New line items have no frequency cap (`null`).
+
+PATCH is partial: omit a property to leave it unchanged. To remove the frequency cap, send `frequencyCapping` with `value` set to `null`. The response returns the full configuration.
+
 ---
 
 ## Verify
@@ -97,3 +110,5 @@ A successful create returns HTTP `200` with the created targets in `data` and an
 | ManualKeyword OnsiteDisplay | Only `Exact` match type is supported (not `Broad`) |
 | Positive Category targets | Not supported on dynamic-match (`isDynamicMatch: true`) line items — use negative only |
 | Identity fields | Cannot be changed via update — delete and recreate to change keyword text, match type, page type, or category ID |
+| `keywordStrategy` | `GenericAndBranded`, `Conquesting`, `GenericBrandedAndConquesting` |
+| `frequencyCapping` | `cappingCount` from `1` to `20`; `cappingDurationType`: `Session` or `Day` |
