@@ -1,0 +1,189 @@
+---
+title: Manage Advertiser Budget Cap
+description: How to read, set, update, and remove an advertiser's lifetime budget cap.
+---
+import { EndpointBadge } from "/snippets/EndpointBadge.jsx";
+
+An advertiser budget cap is a lifetime spend limit for an advertiser, shared by all of its campaigns. When the advertiser's lifetime spend reaches the cap, Criteo stops delivery for all of the advertiser's ad sets. Raise or remove the cap to resume delivery.
+
+## How the cap works
+
+- **Lifetime:** The cap is compared to the advertiser's lifetime spend: all the spend since the advertiser account was created, across every campaign and ad set, past and present. It does not reset.
+- **Real time:** `lifetimeSpend` is computed in real time. It includes overdelivery: spend above a campaign spend limit is not deducted from it, so it can be higher than your invoiced amount.
+- **Delivery stops at the cap:** When `lifetimeSpend` reaches `advertiserCap`, the advertiser's ad sets stop delivering.
+- **Delivery resumes automatically:** When you raise the cap above `lifetimeSpend` or remove it, the ad sets stopped by the cap resume delivery. You do not need to restart them.
+- **Spend limits still apply:** The cap does not replace campaign spend limits. Delivery stops at whichever limit is reached first.
+
+## Endpoints
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `POST` | `/marketing-solutions/advertisers/budget-caps/search` | Read the cap and lifetime spend of one or more advertisers. |
+| `PATCH` | `/marketing-solutions/advertisers/budget-caps` | Set, update, or remove the cap of one or more advertisers. |
+
+## Advertiser Budget Cap attributes
+
+**`id`**  
+The advertiser ID.
+
+**`advertiserCap`**  
+Decimal. The lifetime spend cap of the advertiser, in the advertiser's currency. `null` when no cap is set.
+
+**`lifetimeSpend`**  
+Decimal, read-only. The lifetime spend of the advertiser across all of its campaigns, in the advertiser's currency, computed in real time and including overdelivery.
+
+---
+
+## Read advertiser caps
+
+Returns the cap and lifetime spend of each requested advertiser.
+
+<EndpointBadge method="post">
+```http
+https://api.criteo.com/2027-01/marketing-solutions/advertisers/budget-caps/search
+```
+</EndpointBadge>
+
+**Request sample**
+
+```json JSON
+{
+  "data": {
+    "type": "AdvertiserBudgetCapSearch",
+    "attributes": {
+      "advertiserIds": ["12345", "67890"]
+    }
+  }
+}
+```
+
+**Response sample**
+
+```json JSON
+{
+  "data": [
+    {
+      "type": "AdvertiserBudgetCap",
+      "id": "12345",
+      "attributes": {
+        "advertiserCap": 50000.00,
+        "lifetimeSpend": 41250.37
+      }
+    },
+    {
+      "type": "AdvertiserBudgetCap",
+      "id": "67890",
+      "attributes": {
+        "advertiserCap": null,
+        "lifetimeSpend": 9875.10
+      }
+    }
+  ],
+  "errors": [],
+  "warnings": []
+}
+```
+
+---
+
+## Set, update, or remove advertiser caps
+
+Updates the cap of one or more advertisers. Each item uses the advertiser ID as its `id`.
+
+<EndpointBadge method="patch">
+```http
+https://api.criteo.com/2027-01/marketing-solutions/advertisers/budget-caps
+```
+</EndpointBadge>
+
+| `advertiserCap` in the request | Effect |
+| --- | --- |
+| `{ "value": 50000 }` | Sets the cap to 50,000, whether or not a cap already exists. |
+| `{ "value": null }` | Removes the cap. |
+| Omitted | Leaves the cap unchanged. |
+
+<Info>
+  **Validation**
+
+A new cap must be strictly greater than the advertiser's current `lifetimeSpend`, and at most `10000000000`. Read the cap first to check the current `lifetimeSpend`.
+</Info>
+
+**Request sample**
+
+This request sets a cap on advertiser `12345` and removes the cap of advertiser `67890`.
+
+```json JSON
+{
+  "data": [
+    {
+      "type": "AdvertiserBudgetCap",
+      "id": "12345",
+      "attributes": {
+        "advertiserCap": { "value": 60000.00 }
+      }
+    },
+    {
+      "type": "AdvertiserBudgetCap",
+      "id": "67890",
+      "attributes": {
+        "advertiserCap": { "value": null }
+      }
+    }
+  ]
+}
+```
+
+**Response sample**
+
+The response lists the advertisers whose cap was updated.
+
+```json JSON
+{
+  "data": [
+    { "type": "AdvertiserBudgetCap", "id": "12345" },
+    { "type": "AdvertiserBudgetCap", "id": "67890" }
+  ],
+  "errors": [],
+  "warnings": []
+}
+```
+
+### Partial success
+
+Each advertiser is handled on its own. Valid caps are saved, and each invalid one returns an error whose `instance` points to its position in the request. The response is `200` when at least one cap is saved, and `400` when none is.
+
+In this example, the cap of the second advertiser is below its lifetime spend:
+
+```json JSON
+{
+  "data": [
+    { "type": "AdvertiserBudgetCap", "id": "12345" }
+  ],
+  "errors": [
+    {
+      "traceId": "56ed4096-f96a-4944-8881-05468efe0ec9",
+      "type": "validation",
+      "code": "invalid-advertiser-cap",
+      "instance": "@data/1",
+      "title": "Invalid advertiser cap",
+      "detail": "The advertiser cap must be positive, at most 10000000000 and greater than the advertiser lifetime spend (9875.10)"
+    }
+  ],
+  "warnings": []
+}
+```
+
+---
+
+## Errors and HTTP status codes
+
+| Code | Description |
+| --- | --- |
+| `200` | Success. For an update, at least one cap was saved; check `errors` for the others. |
+| `400` | Invalid request, or no cap in the update was valid. |
+| `401` | The API client is not authenticated. |
+| `403` | The API client cannot manage the advertiser's budgets. |
+| `429` | Too many requests. |
+| `500` | Unexpected server error. |
+
+HTTP status codes, the error object, and retry rules shared by all Criteo APIs are described in [API Error Codes](/criteo-apis/docs/api-error-codes).
