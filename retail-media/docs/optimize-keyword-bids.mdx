@@ -1,0 +1,119 @@
+---
+title: Optimize Keyword Bids
+description: How to retrieve keyword recommendations, add keywords to a line item, and update bids programmatically.
+---
+
+Keywords control which shopper search phrases trigger your Sponsored Products line item. By the end of this guide, you will have keywords added to a line item with per-keyword bid overrides set.
+
+**Use this guide if you** are setting up keyword targeting on a Sponsored Products auction line item, or programmatically updating bids across a large keyword set.
+
+## Prerequisites
+
+- Authenticated with scopes `RetailMedia_Campaign_Read` (read calls) and `RetailMedia_Campaign_Manage` (write calls) — see [App Scopes](/retail-media/docs/app-scopes)
+- Line item ID (`lineItemId`) and retailer ID (`retailerId`)
+- `keywordStrategy` is optional and can only be set when the line item is created. It sets which kinds of keywords the line item targets: generic and branded (`genericAndBranded`), conquesting, meaning competitors' brand names (`conquesting`), or both (`genericBrandedAndConquesting`).
+
+## Steps
+
+### 1. Get keyword recommendations
+
+[→ `POST /retail-media/retailers/{retailerId}/recommend-keywords`](/retail-media/v2026.07/reference/catalog-&-retailer-planning/2026-07retail-mediaretailers-recommend-keywords)
+
+Pass up to 1000 SKU IDs. Returns a flat list of recommended keyword phrases based on those products.
+
+```bash
+curl -X POST "https://api.criteo.com/2026-07/retail-media/retailers/1141/recommend-keywords" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "attributes": {
+        "productIds": ["SKU-12345", "SKU-67890"]
+      }
+    }
+  }'
+```
+
+Returns `data.attributes.recommendedKeywords` — an array of phrase strings.
+
+---
+
+### 2. Add keywords to the line item
+
+[→ `POST /retail-media/line-items/{lineItemId}/keywords/add-remove`](/retail-media/v2026.07/reference/keywords/2026-07retail-medialine-items-keywordsadd-remove)
+
+Send each keyword with a `phrase`, its `matchType`, and `isDeleted: false` to add. Set `isDeleted: true` to remove an existing keyword.
+
+```bash
+curl -X POST "https://api.criteo.com/2026-07/retail-media/line-items/9876543210987654/keywords/add-remove" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "attributes": {
+        "keywords": [
+          {
+            "phrase": "camping tent",
+            "matchType": "PositiveExactMatch",
+            "isDeleted": false
+          },
+          {
+            "phrase": "cheap tent",
+            "matchType": "NegativeExactMatch",
+            "isDeleted": false
+          }
+        ]
+      }
+    }
+  }'
+```
+
+| Match type | Behavior |
+|---|---|
+| `PositiveExactMatch` | Triggers the ad when the shopper searches this exact phrase |
+| `NegativeExactMatch` | Excludes this exact phrase |
+| `NegativeBroadMatch` | Blocks any search that contains the keyword, including plurals, word endings, and synonyms. For example, a negative `shoes` blocks `shoe` and `red running shoes`. Misspellings are not blocked |
+
+---
+
+These negative keywords replace the legacy Negative Keyword Targeting endpoints.
+
+### 3. Set bid overrides
+
+[→ `POST /retail-media/line-items/{lineItemId}/keywords/set-bid`](/retail-media/v2026.07/reference/keywords/2026-07retail-medialine-items-keywordsset-bid)
+
+Set a per-keyword bid by phrase. Setting `bid: null` removes the override and falls back to the line item's default bid.
+
+Keyword bids work on keywords you add and on automatic keywords (called recommended keywords in the 2026-07 API), on manual line items only. A keyword bid must be at least the retailer's minimum bid, and it applies only once its keyword is approved: bids on keywords in review or rejected have no effect.
+
+<Warning>
+  Keyword bids don't apply to adaptive line items. The API accepts them but ignores them. In 2027-01 and Experimental, keyword multipliers on targets (`bidMultiplier`) do that job; 2026-07 has page-type multipliers only. A keyword multiplier works only on keywords you add yourself: an automatic keyword gets one only once you add it as a manual keyword.
+</Warning>
+
+```bash
+curl -X POST "https://api.criteo.com/2026-07/retail-media/line-items/9876543210987654/keywords/set-bid" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "attributes": {
+        "keywords": [
+          { "phrase": "camping tent", "bid": 1.50 },
+          { "phrase": "outdoor tent", "bid": 1.20 }
+        ]
+      }
+    }
+  }'
+```
+
+---
+
+### 4. Keyword review
+
+Keywords are reviewed automatically first. Those the system can't decide go to manual review by the retailer or by Criteo, which the advertiser doesn't control. Retailers that review keywords themselves use [Review Keywords](/retail-media/docs/keyword-review).
+
+---
+
+## Verify
+
+Call `GET /retail-media/line-items/{lineItemId}/keywords` — each keyword appears as a key in `data.attributes.keywords` with its current `bid` and input phrases by match type. Keywords pending retailer review will not serve until approved.

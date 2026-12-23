@@ -1,0 +1,133 @@
+---
+title: Create and Submit a Line Item
+description: How to create, configure, update, and submit a line item for retailer review using the unified Line Item Core API.
+---
+
+This guide covers creating a line item under a campaign, updating its settings, and submitting it for retailer review before it can serve ads. By the end, you will have a line item in review status ready to go live once approved.
+
+---
+
+## Prerequisites
+
+- **Auth scope**: `RetailMedia_Campaign_Manage` (create and update), `RetailMedia_Campaign_Read` (read) — see [Authentication](/retail-media/v2027.01-rc/docs/authentication)
+- **Campaign ID**: an existing campaign ID (`SponsoredProducts Auction` or `OnsiteDisplay Auction` with automatic budgets)
+
+---
+
+## Steps
+
+### 1. Create a line item
+
+[→ `POST /retail-media/line-items`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items)
+
+Provide `lineItemName`, `lineItemType`, `retailerId`, and `campaignId`. The line item inherits its flight dates from the campaign schedule. For the type-specific settings and the request rules, see the API Reference.
+
+```bash
+curl -X POST "https://api.criteo.com/2027-01/retail-media/line-items" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "type": "LineItem",
+      "attributes": {
+        "lineItemType": "OnsiteDisplay",
+        "lineItemName": "Back-to-school display",
+        "retailerId": "1141",
+        "campaignId": "987654321",
+        "defaultBid": 3.5,
+        "onsiteDisplayDetails": {
+          "onsiteDisplayBuyType": "Auction",
+          "isPaused": false
+        }
+      }
+    }
+  }'
+```
+
+Save `data.id` from the response — this is the `lineItemId` used in all subsequent calls.
+
+Line items created through the API use Adaptive bidding: `defaultBid` is the bid cap that Criteo optimizes within. A new line item returns a `min-bid-cannot-be-determined` warning until it has a page type target and a creative; see [Check the minimum bid](#check-the-minimum-bid).
+
+### 2. Configure targets, products, and creatives
+
+Add the following to the line item:
+
+- **Products**: required for both ad formats.
+- **Targeting**: optional for Sponsored Products, required for Onsite Display.
+- **Creatives**: required for Onsite Display only.
+
+For more information, see:
+- [Configure Line Item Targets](/retail-media/v2027.01-rc/docs/line-item-targets)
+- [Manage Line Item Products](/retail-media/v2027.01-rc/docs/line-item-products)
+- [Manage Line Item Creatives](/retail-media/v2027.01-rc/docs/line-item-creatives)
+
+#### Check the minimum bid
+
+[→ `GET /retail-media/line-items/{lineItemId}/min-bid`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items-min-bid)
+
+Once the line item has a page type target and at least one creative, get the minimum bid guidance and check that `defaultBid` is above `minBid`. The response gives the bidding type and, for that type, `minBid` and `recommendedMinBid`: `cpmMinBidDetails` for Onsite Display, `cpcMinBidDetails` for Sponsored Products.
+
+```json
+{
+  "data": {
+    "type": "LineItemMinBidResponse",
+    "attributes": {
+      "biddingType": "CpmBidding",
+      "cpmMinBidDetails": {
+        "minBid": 1.0,
+        "recommendedMinBid": 1.0
+      },
+      "cpcMinBidDetails": null
+    }
+  },
+  "warnings": [],
+  "errors": []
+}
+```
+
+| Error (`400`) | Cause |
+|---|---|
+| `minimum-bid-guidance-requires-creative` | The line item has no creative yet |
+| `unsupported-bid-strategy` | The line item does not use Adaptive bidding |
+
+### 3. Update the line item
+
+[→ `PATCH /retail-media/line-items/{lineItemId}`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items-2)
+
+Use it to rename, pause, or change `defaultBid`. For the request rules, see the API Reference.
+
+### 4. Retrieve the full line item view
+
+[→ `GET /retail-media/line-items/{lineItemId}`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items-1)
+
+Returns a consolidated view including `core`, `targeting`, `targetingConfiguration`, and `adContent` (products and creatives), each with its `approvalStatus`. In `core`, the line item type is returned as `type`, and `isPaused` is at the root of `core`, not in `onsiteDisplayDetails`.
+
+Inspect the top-level `warnings` array even on `200 OK`:
+- A dependency failure sets the affected attribute to `null` and adds a warning rather than failing the whole request.
+- On a line item that does not use Adaptive bidding, `defaultBid` is omitted and a `line-item-default-bid-not-applicable` warning is returned.
+
+### 5. Submit the line item
+
+[→ `POST /retail-media/line-items/{lineItemId}/submit`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items-submit)
+
+Submission applies to Onsite Display Auction line items. Submit once the line item has everything listed in [Constraints](#constraints). Configurations that need the retailer's review, such as keywords, categories, and creatives, are activated only after approval. Include an optional `comment` to give the retailer context.
+
+To see which configurations are under review, [retrieve the full line item view](#4-retrieve-the-full-line-item-view).
+
+---
+
+## Verify
+
+A successful create returns HTTP `201` with the new line item ID in `data.id`. A successful submit returns HTTP `204` with no body. After submission, a GET shows the products and creatives in `adContent`, and the targets in `targeting` that need review, with `approvalStatus: InReview`.
+
+---
+
+## Constraints
+
+| Limit | Value |
+|---|---|
+| `campaignId`, `retailerId`, `lineItemType`, buy type | Immutable after creation |
+| `defaultBid` | Adaptive bidding only. The most the line item bids before multipliers: max CPC for Sponsored Products, max CPM for Onsite Display |
+| `min-bid` | Adaptive bidding only. Requires a creative on the line item |
+| Submit | Onsite Display Auction line items only. Requires products, targeting, and creatives |
+| `lineItemName` | 2–255 characters after trimming, unique within the campaign |

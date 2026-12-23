@@ -1,0 +1,98 @@
+---
+title: Create and Manage Audience Segments
+sidebarTitle: Audience Segments
+description: How to create contact list and behavioral audience segments, upload shopper identifiers, and find the audiences built from your segments.
+---
+
+An audience segment defines a group of shoppers on a retailer: either a contact list you upload, or shoppers who viewed, bought, or added to cart products from given brands or categories. Segments are combined into audiences. By the end of this guide, you will have a segment on a retailer, populated with your shoppers if it is a contact list.
+
+## Prerequisites
+
+- **Auth scope**: `RetailMedia_Audience_Manage` for create, update, delete, and contact list calls; `RetailMedia_Audience_Read` for search and statistics — see [App Scopes](/retail-media/docs/app-scopes)
+- **Account ID** (`account-id`): the account that owns the segments
+- **Retailer ID**: the retailer the segment applies to — obtained from [Discover Retailers and Pages](/retail-media/docs/retailer-search)
+- For behavioral segments: brand IDs and/or category IDs — see [Retrieve Catalog Data](/retail-media/docs/catalog-retrieval) and [Find Retailer Categories](/retail-media/docs/find-categories)
+
+## Steps
+
+### 1. Create the segment
+
+[→ `POST /retail-media/accounts/{account-id}/audience-segments/create`](/retail-media/v2026.07/reference/audiences/2026-07retail-mediaaccounts-audience-segmentscreate)
+
+`data` is an array: you can create several segments in one call. Each segment requires `name` and `retailerId`, plus one of:
+
+- `contactList` — a segment you populate with identifiers. Set `identifierType` to `Email`, `UserIdentifier`, `IdentityLink`, `CustomerId`, or `PhoneNumber`.
+- `events` — a behavioral segment. `shopperActivity` (`View`, `Buy`, or `AddToCart`) and `lookbackDays` (`Last7Days` to `Last180Days`) are required. Narrow it with `brandIds`, `categoryIds`, `minPrice`, and `maxPrice`.
+
+```bash
+curl -X POST "https://api.criteo.com/2026-07/retail-media/accounts/4567891234567891/audience-segments/create" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": [
+      {
+        "type": "AudienceSegment",
+        "attributes": {
+          "name": "CRM customers 2026",
+          "description": "Loyalty program members",
+          "retailerId": "1234",
+          "contactList": {
+            "identifierType": "Email"
+          }
+        }
+      }
+    ]
+  }'
+```
+
+Save the `id` of each created segment from `data[]`.
+
+<Warning>
+  Create, update, and delete are bulk calls with partial success: the response is `200 OK` even when some segments fail. Failed segments are listed in `warnings` with a code such as `name-must-be-unique`. Always check `warnings` before using the returned IDs.
+</Warning>
+
+---
+
+### 2. Upload identifiers (contact list segments)
+
+[→ `POST /retail-media/audience-segments/{audience-segment-id}/contact-list/add-remove`](/retail-media/v2026.07/reference/audiences/2026-07retail-mediaaudience-segments-contact-listadd-remove)
+
+Set `operation` to `add` or `remove` and pass the identifiers in `identifiers`. To empty the list, use [→ `POST /retail-media/audience-segments/{audience-segment-id}/contact-list/clear`](/retail-media/v2026.07/reference/audiences/2026-07retail-mediaaudience-segments-contact-listclear).
+
+Check the upload with [→ `GET /retail-media/accounts/{account-id}/audience-segments/{audience-segment-id}/contact-list`](/retail-media/v2026.07/reference/audiences/2026-07retail-mediaaccounts-audience-segments-contact-list).
+
+---
+
+### 3. Update or delete segments
+
+[→ `PATCH /retail-media/accounts/{account-id}/audience-segments`](/retail-media/v2026.07/reference/audiences/2026-07retail-mediaaccounts-audience-segments)
+
+Pass each segment's `id` with only the attributes to change. To clear `description`, `minPrice`, or `maxPrice`, send `{ "value": null }` — see [PATCH / Write Semantics](/retail-media/docs/patch-write-semantics). A contact list segment's `identifierType` cannot be changed: create a new segment instead.
+
+[→ `POST /retail-media/accounts/{account-id}/audience-segments/delete`](/retail-media/v2026.07/reference/audiences/2026-07retail-mediaaccounts-audience-segmentsdelete)
+
+A segment that has served impressions cannot be deleted: the call returns `200 OK` with a warning asking you to remove the segment from all audiences first.
+
+---
+
+### 4. Find segments and audiences
+
+[→ `POST /retail-media/accounts/{account-id}/audience-segments/search`](/retail-media/v2026.07/reference/audiences/2026-07retail-mediaaccounts-audience-segmentssearch)
+
+Filter by `audienceSegmentIds`, `audienceSegmentTypes`, or `retailerIds`. Filters are combined with AND.
+
+[→ `POST /retail-media/accounts/{account-id}/audiences/search`](/retail-media/v2026.07/reference/audiences/2026-07retail-mediaaccounts-audiencessearch)
+
+Pass `audienceSegmentIds` to find the audiences that use your segments.
+
+## Verify
+
+The create response has HTTP `200`, the new segment in `data[]`, and an empty `warnings` array. For a contact list segment, the statistics call returns `numberOfIdentifiers`, `numberOfMatches`, and `matchRate` once your upload is processed.
+
+Audience changes are processed twice a day, at 0:00 and 12:00 UTC, and take about 5 hours to reach live campaigns. Upload contact list changes before these times.
+
+## Constraints
+
+| Limit | Value |
+| --- | --- |
+| `limit` on segment and audience search | 0–500, default 50 |
