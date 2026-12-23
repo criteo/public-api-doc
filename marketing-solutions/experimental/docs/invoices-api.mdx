@@ -1,0 +1,321 @@
+---
+title: Retrieve financial documents with the Invoices API
+description: How to list an advertiser's invoices, credit memos, and debit memos with the Experimental Invoices API, filter them by billing period or issue date, and read their amounts and payment status.
+---
+
+## Introduction
+
+If you’re building an integration with Criteo, use the Invoices API to retrieve invoices, credit memos, and debit memos issued for an advertiser. The API returns document details, amounts, and statuses in JSON. It does not return PDF files.
+
+You can filter documents by billing period or issue date and retrieve the complete document details in a single request.
+
+- **Read-only:** The API supports `GET` requests only. Criteo creates, corrects, and cancels documents; the API does not change them.
+- **Billing-account level:** Documents are issued for a billing account. If several advertisers share the same billing account, they return the same documents. The API does not provide advertiser- or seller-level detail.
+- **Issued documents only:** A document appears after Criteo has issued it. Drafts and preliminary amounts are not available.
+
+**Limited availability:** The Invoices API is available to a limited set of clients. To request access, contact your Criteo representative.
+
+## Getting started
+
+### Prerequisites
+
+1. A Criteo partner account, organization, and app. See [Connect to the API](/criteo-apis/docs/connect-to-the-api).
+2. The **Billing** domain enabled on your app. Your Criteo representative enables this domain because the API is currently available to a limited set of clients.
+
+### Authentication
+
+Authentication follows the standard Criteo API authentication flow. See [Authentication](/marketing-solutions/docs/authentication).
+
+Send your access token with every request:
+
+```http
+Authorization: Bearer ACCESS_TOKEN
+```
+
+### Make a request
+
+Use the endpoint below to retrieve documents for a billing period.
+
+```bash
+curl -X GET \
+  "https://api.criteo.com/experimental/marketing-solutions/advertisers/12345/financial-documents?billing-period-start=2026-06-01&billing-period-end=2026-06-30" \
+  -H "Authorization: Bearer ACCESS_TOKEN" \
+  -H "Accept: application/json"
+```
+
+## List financial documents
+
+```http
+GET https://api.criteo.com/experimental/marketing-solutions/advertisers/{advertiser-id}/financial-documents
+```
+
+Use this endpoint to retrieve all financial documents associated with the advertiser’s billing account. Each response includes the complete document details.
+
+The API does not use pagination. You can query a date range of up to 24 months. See [Validation errors](#validation-errors) for the validation rules.
+
+### Path parameter
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `advertiser-id` | ID | Yes | An advertiser associated with the billing account. All advertisers that share the same billing account return the same documents. |
+
+### Query parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `billing-period-start` | Date (`yyyy-MM-dd`) | No* | Returns documents whose billing period starts on or after this date. Required when `billing-period-end` is provided. If no date filter is provided, the default is the first day of the month six months before the current month, in the advertiser’s timezone. |
+| `billing-period-end` | Date (`yyyy-MM-dd`) | No | Returns documents whose billing period ends on or before this date. There is no default value. |
+| `issue-date-start` | Date (`yyyy-MM-dd`) | No* | Returns documents issued on or after this date. Required when `issue-date-end` is provided. There is no default value. |
+| `issue-date-end` | Date (`yyyy-MM-dd`) | No | Returns documents issued on or before this date. There is no default value. |
+
+\* The start parameter is required when the matching end parameter is provided.
+
+- All date bounds are inclusive.
+- Dates are calendar dates in the advertiser’s timezone.
+- An end date is never added automatically. A range with only a start date has no upper bound.
+- A start date in the future returns an empty `data` array.
+- A date range, including an open-ended range measured up to today, cannot exceed 24 months.
+
+### How the filters combine
+
+| Filters provided | Result |
+| --- | --- |
+| None | Returns documents whose billing period starts on or after the default `billing-period-start`, which is six months before the current month. |
+| `billing-period-start` with an optional `billing-period-end` | Returns documents whose billing period falls within the specified range, regardless of the issue date. |
+| `issue-date-start` with an optional `issue-date-end` | Returns documents issued within the specified range, regardless of the billing period. For example, a credit memo issued later for an older billing period is included. |
+| Both filter families | Returns documents that match both date ranges. |
+
+### Response
+
+A successful request returns `200 OK` and a `data` array. Each item contains the complete financial document.
+
+If no documents match the filters, the API returns an empty array:
+
+```json
+{
+  "data": []
+}
+```
+
+Documents are sorted by:
+
+1. `issueDate`, newest first.
+2. `billingPeriodStart`, oldest first.
+3. `id`, alphabetically.
+
+### Example response
+
+```json
+{
+  "data": [
+    {
+      "type": "FinancialDocument",
+      "id": "EX-INV-000001",
+      "attributes": {
+        "documentType": "invoice",
+        "billedEntityName": "Example Corporation",
+        "billingPeriodStart": "2026-06-01",
+        "billingPeriodEnd": "2026-06-30",
+        "issueDate": "2026-07-02",
+        "netAmount": {
+          "value": 12000,
+          "currency": "USD"
+        },
+        "taxAmount": {
+          "value": 1200,
+          "currency": "USD"
+        },
+        "totalAmount": {
+          "value": 13200,
+          "currency": "USD"
+        },
+        "amountDue": {
+          "value": 13200,
+          "currency": "USD"
+        },
+        "paymentStatus": "notDue",
+        "dueDate": "2026-08-01"
+      }
+    },
+    {
+      "type": "FinancialDocument",
+      "id": "EX-CM-000001",
+      "attributes": {
+        "documentType": "creditMemo",
+        "billedEntityName": "Example Corporation",
+        "billingPeriodStart": "2026-06-01",
+        "billingPeriodEnd": "2026-06-30",
+        "issueDate": "2026-07-01",
+        "netAmount": {
+          "value": 250,
+          "currency": "USD"
+        },
+        "taxAmount": {
+          "value": 25,
+          "currency": "USD"
+        },
+        "totalAmount": {
+          "value": 275,
+          "currency": "USD"
+        },
+        "amountDue": {
+          "value": 0,
+          "currency": "USD"
+        },
+        "paymentStatus": "credited",
+        "dueDate": "2026-07-31"
+      }
+    }
+  ],
+  "errors": [],
+  "warnings": []
+}
+```
+
+## Resources
+
+### FinancialDocument
+
+The `FinancialDocument` resource represents an invoice, credit memo, or debit memo. The `id` identifies the document and can be used when discussing it with Criteo.
+
+Having an `id` does not grant access to the document. Access is checked against the advertiser in the request path.
+
+| Attribute | Type | Nullable | Description |
+| --- | --- | --- | --- |
+| `documentType` | Enum | No | `invoice`, `creditMemo`, `debitMemo`, or `unknown`. |
+| `billedEntityName` | String | No | Legal name of the billed entity. |
+| `billingPeriodStart` | Date | No | First day of the billing period, inclusive, in the advertiser’s timezone. |
+| `billingPeriodEnd` | Date | No | Last day of the billing period, inclusive, in the advertiser’s timezone. |
+| `issueDate` | Date | No | Date the document was issued, in the advertiser’s timezone. |
+| `netAmount` | Money | No | Amount before tax. |
+| `taxAmount` | Money | No | Applicable tax amount. |
+| `totalAmount` | Money | No | The total of `netAmount` and `taxAmount` recorded for the financial document. |
+| `amountDue` | Money | Yes | The amount currently remaining on the document. For an invoice, this is the outstanding amount. For a credit memo, it is the remaining credit that has not been applied or refunded. The value is `null` when it is unavailable. |
+| `paymentStatus` | Enum | No | See [paymentStatus](#paymentstatus). |
+| `dueDate` | Date | Yes | Due date printed on the document. Returned for invoices and credit memos when available; `null` when the document has no due date. |
+
+### Money
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `value` | Decimal | Amount in the currency’s major unit, without scaling. For example, `12000` means 12,000 units of the currency. No thousands separators are used. |
+| `currency` | String | ISO 4217 currency code. |
+
+**Sign convention:** Amounts are always returned as non-negative values. Use `documentType` to identify the type of financial document.
+
+### documentType
+
+| Value | Description |
+| --- | --- |
+| `invoice` | A monthly invoice for a billing account and billing period. If it is reversed and reissued, the replacement appears as a separate invoice. |
+| `creditMemo` | A document that records a correction that reduces the original document amount. |
+| `debitMemo` | A document that records an adjustment that increases the original document amount. This type is reserved and is not currently issued. |
+| `unknown` | A document type that this API version does not recognize. |
+
+### paymentStatus
+
+| Value | Description |
+| --- | --- |
+| `notDue` | The document has been issued, but its due date has not passed. |
+| `notPaid` | The due date has passed, and no payment is recorded. |
+| `partiallyPaid` | A partial payment is recorded. |
+| `paid` | The document is fully paid. |
+| `reversed` | The document was cancelled. If a replacement is issued for the same billing period, it appears as a separate invoice. The API does not link the two documents. |
+| `credited` | The credit memo has no remaining credit because it has been applied or refunded. Before that, it usually has the `notDue` status. |
+| `unknown` | A payment status that this API version does not recognize. |
+
+Treat enum values as open. Your client should tolerate new values being added in future versions.
+
+### Response envelope
+
+| Field | Description |
+| --- | --- |
+| `data` | Array of `FinancialDocument` objects. |
+| `errors` | Array of errors. See [Errors](#errors). |
+| `warnings` | Array of warnings. |
+
+## Document availability and dates
+
+### Finalization and immutability
+
+- A document becomes available after the related settlement data has been validated.
+- After the document is issued, its amounts, dates, and ID do not change. Any correction appears as a new credit memo or debit memo.
+- `paymentStatus` and `amountDue` may change after the document is issued.
+- The API does not return a document before validation, and it does not guarantee a specific issue date.
+
+### Timezone
+
+Dates are calendar dates in the advertiser’s timezone. They do not include a time or UTC offset.
+
+## Errors
+
+Errors follow the standard Criteo API error structure. Each item in the `errors` array can include `traceId`, `type`, `code`, `instance`, `title`, `detail`, and `source`.
+
+Always log the `traceId`. Your Criteo representative may need it to investigate an issue.
+
+```json
+{
+  "errors": [
+    {
+      "traceId": "00000000-0000-0000-0000-000000000000",
+      "type": "validation",
+      "code": "invalid-range",
+      "instance": "/experimental/marketing-solutions/advertisers/12345/financial-documents",
+      "title": "Invalid date range",
+      "detail": "'billing-period-start' must be on or before 'billing-period-end'.",
+      "source": {
+        "billing-period-start": "query"
+      }
+    }
+  ]
+}
+```
+
+### Validation errors
+
+All validation errors for a request are returned together, except `invalid-timespan`, which is checked only after the other validations pass.
+
+| Type | Code | HTTP | Description |
+| --- | --- | --- | --- |
+| `validation` | `required-field` | 400 | `billing-period-end` was provided without `billing-period-start`, or `issue-date-end` was provided without `issue-date-start`. |
+| `validation` | `invalid-date-format` | 400 | A date parameter does not use the `yyyy-MM-dd` format. |
+| `validation` | `invalid-range` | 400 | A start date is later than its end date. |
+| `validation` | `invalid-timespan` | 400 | A date range is longer than 24 months. Each range that is too long returns its own error. |
+
+### Authentication, authorization, and platform errors
+
+| Type | Code | HTTP | Description and action |
+| --- | --- | --- | --- |
+| `authentication` | `authentication-required` | 401 | The request is not authenticated. Send a valid bearer token. |
+| `authorization` | `authorization-token-missing`, `authorization-token-invalid`, `authorization-token-expired`, `authorization-issuer-invalid` | 401 | There is a problem with the bearer token. Request a new token. |
+| `authorization` | `missing-scope` | 403 | The app is not allowed to use this API. The Billing domain may not be enabled for the organization, or the app may not have consent for the advertiser. |
+| `access-control` | `not-authorized` | 403 | The caller is not allowed to read financial documents for this advertiser, the advertiser is not enabled for the API, or the advertiser does not exist. The API does not return `404` or reveal whether an advertiser exists. |
+| `quota` | `rate-limit` | 429 | The rate limit was exceeded. The response detail indicates when requests can be accepted again. |
+| `availability` | `service-unavailable` | 500, 503, or 504 | A service used by the API is unavailable or timed out. Retry with backoff. |
+| `unknown` | `unexpected-error` | 500 | An unexpected server error occurred. Retry once. If the error persists, contact your Criteo representative with the `traceId`. |
+
+### HTTP status codes
+
+| Code | Meaning |
+| --- | --- |
+| 200 | The request succeeded. If no documents match, the response contains `data: []`. |
+| 400 | The request is invalid. See [Validation errors](#validation-errors). |
+| 401 | Authentication failed or the token expired. |
+| 403 | The app or caller does not have permission to access the data. |
+| 429 | The rate limit was exceeded. |
+| 500 | An unexpected error occurred or a dependency could not be located. Retryable. |
+| 503 | A dependency is temporarily unavailable. Retryable. |
+| 504 | A dependency did not respond in time. Retryable. |
+
+## Limitations
+
+- The API returns JSON only; it does not return PDF files.
+- The API provides one read-only endpoint.
+- Responses are not paginated.
+- Documents are returned at billing-account level, not at advertiser or seller level.
+- The API is experimental and available to a limited set of clients.
+
+## Versioning
+
+- The API uses the `/experimental/` URL prefix. It is available to a limited set of clients and may change.
+- Adding attributes, enum values, or endpoints is not considered a breaking change. Build clients that can tolerate these additions.

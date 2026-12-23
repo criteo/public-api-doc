@@ -14,7 +14,7 @@ This guide covers adding products to a line item's promotion pool, removing prod
 - **Product IDs**: product IDs from your account's [catalog](/retail-media/v2027.01-rc/docs/catalogs) — only products present in the retailer catalog are accepted
 
 <Info>
-  Add and remove currently support Onsite Display Auction line items (`productType: DisplayProduct`). Fetch supports both Onsite Display and Sponsored Products line items.
+  Add, remove, and fetch support Onsite Display Auction line items (`productType: DisplayProduct`) and Sponsored Products line items (`productType: SponsoredProduct`).
 </Info>
 
 ---
@@ -25,7 +25,7 @@ This guide covers adding products to a line item's promotion pool, removing prod
 
 [→ `POST /retail-media/line-items/{line-item-id}/products/add`](/retail-media/v2027.01-rc/reference/campaign/2027-01retail-medialine-items-productsadd)
 
-Provide an array of product resources, each with `id`, `type: LineItemProduct`, `productType: DisplayProduct`, and an empty `displayProductDetails: {}`.
+Provide an array of product resources, each with `id`, `type: LineItemProduct`, and a `productType` that matches the line item type. For `DisplayProduct`, send an empty `displayProductDetails: {}`. For `SponsoredProduct`, send `sponsoredProductDetails` with `status` set to `Active` or `Inactive`.
 
 ```bash
 curl -X POST "https://api.criteo.com/2027-01/retail-media/line-items/112233445566778899/products/add" \
@@ -46,7 +46,7 @@ curl -X POST "https://api.criteo.com/2027-01/retail-media/line-items/11223344556
 ```
 
 <Warning>
-  Add is all-or-nothing — if any product fails validation (e.g., not in the retailer catalog), the entire request fails and the pool is unchanged. Adding a product already in the pool is a no-op.
+  Add is all-or-nothing — if any product fails validation (e.g., not in the retailer catalog), the entire request fails and the pool is unchanged. Adding a product already in the pool creates no duplicate. For a sponsored product, it updates the product's `status`.
 </Warning>
 
 ### 2. Fetch the product pool
@@ -69,7 +69,7 @@ Pass product IDs in the `productIds` array inside a single resource. Removal is 
 
 ## Verify
 
-A successful add returns HTTP `200` with `data` listing the added products and their `approvalStatus: Unsubmitted`. After retailer approval, `approvalStatus` becomes `Approved`. A `200` from remove returns empty `warnings` and `errors` arrays — use a fetch to confirm the pool state.
+A successful add returns HTTP `200` with `data` listing the requested products. Display products have `approvalStatus: Unsubmitted`, which becomes `Approved` after retailer approval. Sponsored products are not reviewed: they carry the `status` you sent. A `200` from remove returns empty `warnings` and `errors` arrays — use a fetch to confirm the pool state.
 
 ---
 
@@ -81,4 +81,5 @@ A successful add returns HTTP `200` with `data` listing the added products and t
 | Fetch page `limit` | 1–1,000 (default 500) |
 | Products added to | Pool only — not automatically assigned to Creative Product Collections |
 | Remove behavior | Soft delete — product removed from pool and proposal, stays in catalog |
-| Duplicate IDs in request | Deduplicated case-insensitively — added or removed once |
+| Duplicate IDs in request | Deduplicated case-insensitively — added or removed once. For sponsored products, every occurrence must have the same `status`, or the request fails with `ambiguous-product-status` |
+| `productType` | The same for every product in a request, and must match the line item type |

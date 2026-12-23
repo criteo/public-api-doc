@@ -1683,6 +1683,52 @@ The retargeting segments enable you to focus on specific groups of website visit
 }
 ```
 
+### Template-based
+
+Template-based segments are created from a registered template. You select a template and a version, then provide the configuration that the template expects. The API validates the configuration against the template and builds the segment definition from it.
+
+Your Criteo contact provides the template ID, its version, and the configuration fields it expects.
+
+| Field name | Type | Optional / Required / Computed | Description |
+| --- | --- | --- | --- |
+| **templateBased** | TemplateBased | Optional | Indicates that this should be an Audience Segment of type **TemplateBased**. |
+
+A TemplateBased object has the following parameters:
+
+| Field | Type | Mandatory | Description |
+| --- | --- | --- | --- |
+| `templateId` | string | Yes, on creation | Identifier of the registered template. It cannot be changed after creation. |
+| `version` | integer | Yes, on creation | Version of the registered template used to validate and translate the configuration. On update, omit it to keep the version stored on the segment. A version lower than the stored one is rejected. |
+| `configuration` | object | Yes, on creation | The settings chosen by the advertiser. The template defines which fields can be configured and their allowed values. |
+
+```json Example
+{
+  "id": "1755600",
+  "type": "AudienceSegment",
+  "attributes": {
+    "name": "Family trip - 2 adults, 1 child, 1 room",
+    "type": "TemplateBased",
+    "advertiserId": "4946",
+    "templateBased": {
+      "templateId": "travel-party-size",
+      "version": 1,
+      "configuration": {
+        "partnerId": 5851,
+        "numberOfAdults": 2,
+        "numberOfChildren": 1,
+        "numberOfRooms": 1
+      }
+    }
+  }
+}
+```
+
+<Warning>
+  **Updating template-based segments**
+
+  The template of a segment cannot be changed. To use another template, create a new segment instead.
+</Warning>
+
 ## **Operations**
 
 ### Get a list of available In-market interests.
@@ -1999,6 +2045,34 @@ Create audience segments in bulk mode. Creates all audience segments with a vali
   To create a contact list audience segment, you need to add an empty _contactList_ parameter, as you can see in the example. To define the content of this audience segment, you should refer to the section [Manage Contact Lists](/marketing-solutions/v2026-preview/docs/audience-segments#manage-contact-lists).
 </Warning>
 
+### Create a template-based segment
+
+Send `templateId`, `version`, and a `configuration` that matches the template. The response returns the segment with type `TemplateBased`.
+
+```json Sample Request
+{
+  "data": [
+    {
+      "type": "AudienceSegment",
+      "attributes": {
+        "name": "Family trip - 2 adults, 1 child, 1 room",
+        "advertiserId": "4946",
+        "templateBased": {
+          "templateId": "travel-party-size",
+          "version": 1,
+          "configuration": {
+            "partnerId": 5851,
+            "numberOfAdults": 2,
+            "numberOfChildren": 1,
+            "numberOfRooms": 1
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
 ## **Update Audience Segments**
 
 Update audience segments in bulk mode. Updates the properties of all audience segments with a valid configuration and returns their IDs with their advertiser IDs, names, and creation/update dates. One or multiple errors are returned for those that cannot be updated.
@@ -2148,6 +2222,37 @@ Update audience segments in bulk mode. Updates the properties of all audience se
   To update contact lists within an audience segment, refer to the section [Manage Contact Lists](/marketing-solutions/v2026-preview/docs/audience-segments#manage-contact-lists).
 </Warning>
 
+### Update a template-based segment
+
+You can update the `version` and the `configuration` of a template-based segment. The `templateId` cannot be changed.
+
+- Omit `version` to keep the version stored on the segment. A version lower than the stored one is rejected.
+- `configuration` is a partial update of its top-level fields: fields you omit keep their stored values. A field you send replaces its whole stored value, including objects and arrays.
+- Omit `configuration`, or set it to `null`, to keep the stored configuration.
+
+The updated configuration is validated against the template version. If it does not match, the segment is not updated.
+
+The request below moves the segment to version 2 of its template and changes only `numberOfChildren`. The other configuration fields keep their stored values.
+
+```json Sample Request
+{
+  "data": [
+    {
+      "id": "1755600",
+      "type": "AudienceSegment",
+      "attributes": {
+        "templateBased": {
+          "version": 2,
+          "configuration": {
+            "numberOfChildren": 2
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
 ## **Search Audience Segments**
 
 Search audience segments by audience segment IDs, audience segment types, or advertiser IDs. It returns a list of audience segments that match the provided attributes. If present, the attributes are AND'ed together when applied (will only return the segments that satisfy ALL those conditions).
@@ -2215,6 +2320,8 @@ Search audience segments by audience segment IDs, audience segment types, or adv
 }
 ```
 </CodeGroup>
+
+To list template-based segments, filter by the `TemplateBased` type: `"audienceSegmentTypes": ["TemplateBased"]`. Each result returns its `templateId`, `version`, and `configuration` in `templateBased`.
 
 ## **Delete Audience Segments**
 
@@ -2765,3 +2872,27 @@ Days must be in range: 400 >= ToDaysAgo > FromDaysAgo >= 0
 `audience-with-retargeting-segment-must-be-correctly-specified`
 
 The retargeting segment must be the unique segment in its audience
+
+`template-must-exist`
+
+The template ID and version are not registered
+
+`template-configuration-must-match-schema`
+
+The configuration does not match the template
+
+`template-must-produce-a-valid-segment-definition`
+
+The template cannot produce a valid segment definition from the configuration
+
+`template-version-must-not-be-lower-than-current`
+
+The requested version is lower than the version stored on the segment
+
+`partner-must-be-authorized-for-advertiser`
+
+The partner in the configuration is not linked to the segment's advertiser
+
+`partner-cannot-be-updated`
+
+The update would change the segment's partner

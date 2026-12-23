@@ -1,0 +1,247 @@
+---
+title: "Product Reporting"
+sidebarTitle: "Product Reporting"
+---
+
+## Overview
+
+The Product Reporting API provides product-level performance data for Marketplace Performance Outcomes (MPO). Use it to analyze individual products across sellers and ad sets, or export product data for business intelligence and data warehouse workflows.
+
+The API reports impressions, clicks, and cost. It does not provide conversion metrics or time-based breakdowns, and reports do not include the current day.
+
+> **Note:** Product Reporting data is available through a one-year rolling retention window.
+
+For seller-level or campaign-level reporting, use [Standard Reporting v2](/marketing-solutions/v2027.01-rc/docs/mpo-statistics-api-v2). For lower-latency product monitoring, use [Real-Time Monitoring](/marketing-solutions/v2027.01-rc/docs/mpo-real-time-asynchronous-api).
+
+## Before you start
+
+Make sure you have:
+
+- Access to the advertiser you want to report on.
+- The `MarketingSolutions_Analytics_Read` scope.
+- The advertiser IDs, and any campaign or ad set IDs you want to filter on.
+
+Product Reporting supports Multi-Seller, Single-Seller, and MPO Pro campaigns.
+
+For Multi-Seller campaigns, cost is billed per click at the seller’s cost per click (CPC). For Single-Seller and MPO Pro campaigns, cost is billed per impression.
+
+The API uses an asynchronous export workflow. You create a report job, check its status, and download the report when it is ready.
+
+Product data is available from August 28, 2026. Requests with a `startDate` before August 28, 2026 are rejected with `invalid-query`.
+
+The response uses `reportId` as the report identifier. Use this value when checking the report status and downloading the report.
+
+## When to use this API
+
+Use Product Reporting to:
+
+- Analyze performance for individual products across sellers and ad sets.
+- Export product data for downstream reporting and analytics.
+- Review product impressions, clicks, and cost.
+- Filter performance by advertiser, ad set, seller, or supported marketing campaign.
+
+For seller-level or campaign-level reporting, use [Standard Reporting v2](/marketing-solutions/v2027.01-rc/docs/mpo-statistics-api-v2).
+
+For lower-latency product monitoring, use [Real-Time Monitoring](/marketing-solutions/v2027.01-rc/docs/mpo-real-time-asynchronous-api).
+
+## How it works
+
+1. Create a report job with `POST /product-reports/export`.
+2. Check the job status with `GET /report-jobs/{reportId}`.
+3. Download the report with `GET /product-reports/{reportId}` when the status is `done`.
+
+Report jobs may be reused when an identical request was recently processed. In that case, the initial response may already have a `done` status.
+
+## Create a report job
+
+```http
+POST https://api.criteo.com/{version}/marketing-solutions/marketplace-performance-outcomes/stats/product-reports/export
+```
+
+The request body uses the following structure:
+
+```json
+{
+  "data": {
+    "type": "ProductReportJob",
+    "attributes": {
+      "fileFormat": "csv",
+      "advertiserIds": [
+        "2914"
+      ],
+      "adSetIds": [
+        "106509"
+      ],
+      "dimensions": [
+        "advertiserId",
+        "adSetId",
+        "sellerId",
+        "productId"
+      ],
+      "metrics": [
+        "impressions",
+        "clicks",
+        "cost"
+      ],
+      "startDate": "2026-09-01T00:00:00Z",
+      "endDate": "2026-10-01T00:00:00Z"
+    }
+  }
+}
+```
+
+### Request fields
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `fileFormat` | string | No | Report format: `csv` or `json`. Defaults to `csv`. |
+| `advertiserIds` | string array | Yes | Advertiser account IDs. You can provide up to five values. |
+| `campaignIds` | string array | No | Filters by marketing campaign. This filter is primarily useful for MPO Pro. You can provide up to 10 values. |
+| `adSetIds` | string array | No | Filters by ad set. For Multi-Seller and Single-Seller campaigns, these are the IDs that legacy APIs call `campaignId`. You can provide up to 10 values. |
+| `dimensions` | string array | No | Dimensions used to group the report. |
+| `metrics` | string array | No | Metrics included in the report. |
+| `startDate` | string | Yes | Start of the reporting interval in ISO 8601 UTC format. It cannot be more than one year in the past or earlier than August 28, 2026. |
+| `endDate` | string | No | Exclusive end of the reporting interval in ISO 8601 UTC format. Defaults to the last complete day. The current day is not included. |
+
+Duplicate dimension and metric values are not allowed. Time dimensions are not supported. Reports contain totals for the requested interval.
+
+## Check report status
+
+```http
+GET https://api.criteo.com/{version}/marketing-solutions/marketplace-performance-outcomes/stats/report-jobs/{reportId}
+```
+
+This endpoint returns the current status of a report job.
+
+```json
+{
+  "data": {
+    "type": "ReportJobStatus",
+    "attributes": {
+      "reportId": "e0893b6b-be25-477f-9ca3-e6e8c8ec9e30",
+      "status": "pending",
+      "message": null
+    }
+  }
+}
+```
+
+### Status values
+
+| Status | Meaning |
+| --- | --- |
+| `pending` | The report job is queued or processing. |
+| `done` | The report is ready to download. |
+| `failure` | The report job failed. |
+| `expired` | The report has expired and is no longer available. Submit a new report job. |
+
+## Download the report
+
+```http
+GET https://api.criteo.com/{version}/marketing-solutions/marketplace-performance-outcomes/stats/product-reports/{reportId}
+```
+
+The report is available only when the job status is `done`.
+
+### CSV response
+
+```csv
+advertiserId,adSetId,sellerId,productId,impressions,clicks,cost
+2914,106509,515151,"847392011",220,45,4400
+2914,106509,515151,"847392012",800,4,400
+2914,106509,131313,"564656664",1832,3,450
+```
+
+`productId` values are returned as strings.
+
+### JSON response
+
+```json
+{
+  "data": {
+    "type": "ProductReportData",
+    "attributes": {
+      "columns": [
+        "advertiserId",
+        "adSetId",
+        "sellerId",
+        "productId",
+        "impressions",
+        "clicks",
+        "cost"
+      ],
+      "data": [
+        [
+          2914,
+          106509,
+          515151,
+          "847392011",
+          220,
+          45,
+          4400
+        ]
+      ],
+      "rows": 1
+    }
+  }
+}
+```
+
+## Dimensions
+
+| Dimension | Description |
+| --- | --- |
+| `advertiserId` | Advertiser ID. |
+| `partnerId` | Partner ID. |
+| `campaignId` | Marketing campaign ID. Campaign filtering is available for supported campaigns, but is primarily useful for MPO Pro. |
+| `adSetId` | Ad set ID. For Multi-Seller and Single-Seller campaigns, this is the ID that legacy APIs call `campaignId`. |
+| `sellerId` | Seller ID. |
+| `productId` | Product ID from the catalog feed. This value is a string. |
+
+Reports contain one row for each combination of the requested dimensions.
+
+## Metrics
+
+| Metric | Type | Description |
+| --- | --- | --- |
+| `impressions` | integer | Number of impressions for the product during the reporting interval. Values may differ from Standard Reporting v2. |
+| `clicks` | integer | Clicks generated on the product during the reporting interval. |
+| `cost` | double | Click-attributed cost in the advertiser’s local currency. |
+
+Product Reporting does not support conversion metrics or time-based breakdowns.
+
+## Errors and HTTP status codes
+
+| Code | Description | Recommended action |
+| --- | --- | --- |
+| `400` | Bad request, invalid syntax, or validation error. | Correct the request before retrying. |
+| `401` | Authentication failed. | Refresh the access token before retrying. |
+| `403` | Insufficient permissions, no campaign in scope, or report job not found. | Check access to the advertiser or report. |
+| `429` | Throttling limit reached. | Retry later according to the API rate-limit guidance. |
+| `500` | Internal server error. | Retry with backoff. |
+
+## Domain errors
+
+| Code | Description |
+| --- | --- |
+| `insufficient-account-permissions` | The caller does not have the required rights for the specified advertisers. |
+| `invalid-query` | The request contains missing or unsupported fields, duplicate dimensions or metrics, invalid IDs, or a start date outside the available data depth. |
+| `export-not-found` | The requested report job does not exist or is not accessible to the caller. |
+| `unsupported-file-format` | The requested format is not supported. Supported formats are CSV and JSON. |
+
+## Data availability and limitations
+
+- The current day is not included in the report.
+- Reports contain impressions, clicks, and cost.
+- Conversion metrics are not supported.
+- Time-based breakdowns are not supported.
+- Product IDs come from the catalog feed.
+- Product Reporting uses a one-year rolling retention window.
+
+## Related documentation
+
+- [Standard Reporting v2](/marketing-solutions/v2027.01-rc/docs/mpo-statistics-api-v2) — For aggregated campaign, seller, and seller-traffic reporting.
+- [Real-Time Monitoring](/marketing-solutions/v2027.01-rc/docs/mpo-real-time-asynchronous-api) — For lower-latency product monitoring.
+- [MPO Attribution](/marketing-solutions/v2027.01-rc/docs/mpo-attribution) — For attribution concepts and settings.
+- [MPO latency](/marketing-solutions/v2027.01-rc/docs/mpo-latency) — For reporting latency and processing delays.
+- [Authentication](/marketing-solutions/v2027.01-rc/docs/authentication) — For generating and using API access tokens.
