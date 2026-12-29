@@ -1,0 +1,83 @@
+---
+title: "Templates and Assets"
+sidebarTitle: "Templates and Assets"
+description: "What a retailer template defines, the requirements images must meet, and how assets and AI-generated content are handled."
+---
+
+<Info>
+  These endpoints are available in the `Experimental` version of the Retail Media API.
+  Experimental endpoints may change without prior notice. See the [versioning policy](/criteo-apis/docs/versioning-policy) for details.
+</Info>
+
+This page explains templates, template variables and assets: what a template tells you before you build a creative, and how the images you upload are handled. For the full picture, start with [Onsite Display Creatives](/retail-media/experimental/docs/creatives-concepts).
+
+## Templates
+
+A template is a reusable ad structure set up for a retailer. Templates are **read-only** in the API: each retailer publishes its own. If you need a format a retailer does not offer, contact the retailer or your Criteo account representative.
+
+### Templates are retailer-specific
+
+Each retailer sees a template with its own adjustments applied. The **same template ID can show different variables or constraints from one retailer to another.** Always read a template through the retailer you are building for, and validate your content against that version. Retailers rarely change their templates, so you can cache them, but re-read them periodically.
+
+### Template variables
+
+A template groups its variables into sections, in display order. Each variable has a type, which tells you what kind of value to send:
+
+| Type | What you provide | Typical rules |
+| --- | --- | --- |
+| `text` | A text (headline, legal mention, call to action) | Maximum number of characters |
+| `files` | One or more asset IDs (images) | Accepted file types, maximum file size, exact width and height, safe zone |
+| `color` | A hexadecimal colour | For example `#1A2B3C` |
+| `hyperlink` | A URL (landing page) | Valid URL |
+| `choice` | One or more options from a list | Minimum and maximum selections. Choosing an option can make other variables apply. |
+
+Some variables are **required**: a creative cannot be created without a value for each of them.
+
+### Image requirements
+
+For each image variable, the template tells you what the image must be:
+
+- **File types** accepted (for example JPEG, PNG, GIF).
+- **Maximum file size.**
+- **Exact width and height** in pixels.
+- **Safe zone**: the area of the image that must stay visible when the retailer’s site crops it (for example on smaller screens). Keep logos, text and products inside it.
+
+<Warning>
+Each image used in a creative must have its variable's exact width and height. Resize and check every image against the template's requirements **before** you create the creative, and use the preview to confirm the result. Meeting the technical requirements does not mean the retailer accepts the content: fonts, messaging, imagery and claims must also follow the retailer's creative guidelines, and the retailer can still reject the creative when reviewing it.
+</Warning>
+
+### What else a template tells you
+
+- **Format type**: the kind of ad the template builds. Standard Onsite Display formats carry their standard name, for example Commerce Display Spotlight, Commerce Display Grid Duet, Commerce Display Grid Shelf, Branding Display Spotlight Solo or Branding Display Grid Solo. A format built for one retailer only shows as Custom.
+- **Creative type**: for example Commerce Display (with products) or Standard Display (branding only).
+- **Product rules**, for commerce templates — see [Creatives, Products and Line Items](/retail-media/experimental/docs/creatives-products-line-items).
+
+## Assets
+
+An asset is a media file you upload once and reuse by its **asset ID**. Images are never sent inside a creative: you upload them first, then reference their asset IDs in the creative’s image variables.
+
+- Supported upload formats: **JPG, PNG and GIF.**
+- Uploading the same image twice returns the same asset ID, with a warning. Nothing is duplicated.
+- An asset is not tied to a creative until a creative references it. One asset can be used in several creatives.
+
+### Automatic image compression
+
+When a creative is created through the API, its images are **compressed automatically** to keep retailer pages fast. The file served to shoppers can therefore be lighter than, and may differ in format from, the file you uploaded. Compression keeps any Content Credentials (C2PA) embedded in the image. It does not change the template’s maximum file size, which still applies to the file you upload.
+
+### Image URLs in the ad response
+
+When a retailer renders a creative, the image URLs in the ad response point to Criteo’s Retail Media static domain. They are **different from the URLs you may see in the Commerce Max or Commerce Yield UI**:
+
+| Media | Domain |
+| --- | --- |
+| Images | `retailmedia-static-image.criteo.com` |
+
+The URL returned when you upload an asset is not on this domain. If you render ads and allowlist domains on your site or app (for example in a content security policy), allow this domain.
+
+## AI-generated content
+
+If an image was generated or modified with AI, **sign it with a Content Credential (C2PA) before you upload it.** The C2PA information is kept through upload and compression, and is delivered to the retailer when the ad renders.
+
+The API has no field to declare an asset as AI-generated: the Content Credential embedded in the file is the only signal.
+
+Content Credentials cannot say whether an asset features a **synthetic performer**: an AI-created person who could pass for a real one, such as an AI-generated model wearing the product. If an ad may run in New York or California and shows a synthetic performer, add the “Contains a synthetic performer” notice to the image itself before you upload it.

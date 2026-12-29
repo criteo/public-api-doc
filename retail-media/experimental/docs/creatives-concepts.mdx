@@ -1,5 +1,6 @@
 ---
 title: "Onsite Display Creatives"
+sidebarTitle: "Overview"
 description: "Templates, assets, creatives, previews and line items: the building blocks of Onsite Display creatives in the Retail Media API."
 ---
 
@@ -8,7 +9,13 @@ description: "Templates, assets, creatives, previews and line items: the buildin
   Experimental endpoints may change without prior notice. See the [versioning policy](/criteo-apis/docs/versioning-policy) for details.
 </Info>
 
-This page explains the building blocks of Onsite Display creatives in Retail Media: what a creative is, how it relates to templates, assets and line items, and the rules to know before you integrate. It does not describe endpoints, fields or requests. For step-by-step instructions, see the **API Workflows** pages linked at the end.
+This page introduces Onsite Display creatives in Retail Media: what a creative is, how it relates to templates, assets and line items, and what you can do through the API. It does not describe endpoints, fields or requests. For step-by-step instructions, see the **API Workflows** pages linked at the end.
+
+**Creatives concepts:**
+
+- [Templates and Assets](/retail-media/experimental/docs/creatives-templates-assets): what a template defines, image requirements, uploads and AI-generated content
+- [Creative Lifecycle](/retail-media/experimental/docs/creatives-lifecycle): the stable ID, updates, statuses, approval and preview
+- [Creatives, Products and Line Items](/retail-media/experimental/docs/creatives-products-line-items): the branding and product sections, and how creatives attach to line items
 
 ## What is an Onsite Display creative?
 
@@ -70,138 +77,6 @@ A creative goes live in five steps:
 3. **Create the creative.** Send a value for every required variable, referencing your asset IDs in image variables. You get back the creative’s ID.
 4. **Preview it.** Check how it renders on each platform before it serves.
 5. **Attach it to a line item.** The line item decides where and when the creative serves, and holds the product collections if the template shows products.
-
-## Templates
-
-A template is a reusable ad structure set up for a retailer. Templates are **read-only** in the API: each retailer publishes its own. If you need a format a retailer does not offer, contact the retailer or your Criteo account representative.
-
-### Templates are retailer-specific
-
-Each retailer sees a template with its own adjustments applied. The **same template ID can show different variables or constraints from one retailer to another.** Always read a template through the retailer you are building for, and validate your content against that version. Retailers rarely change their templates, so you can cache them, but re-read them periodically.
-
-### Template variables
-
-A template groups its variables into sections, in display order. Each variable has a type, which tells you what kind of value to send:
-
-| Type | What you provide | Typical rules |
-| --- | --- | --- |
-| `text` | A text (headline, legal mention, call to action) | Maximum number of characters |
-| `files` | One or more asset IDs (images) | Accepted file types, maximum file size, exact width and height, safe zone |
-| `color` | A hexadecimal colour | For example `#1A2B3C` |
-| `hyperlink` | A URL (landing page) | Valid URL |
-| `choice` | One or more options from a list | Minimum and maximum selections. Choosing an option can make other variables apply. |
-
-Some variables are **required**: a creative cannot be created without a value for each of them.
-
-### Image requirements
-
-For each image variable, the template tells you what the image must be:
-
-- **File types** accepted (for example JPEG, PNG, GIF).
-- **Maximum file size.**
-- **Exact width and height** in pixels.
-- **Safe zone**: the area of the image that must stay visible when the retailer’s site crops it (for example on smaller screens). Keep logos, text and products inside it.
-
-<Warning>
-Each image used in a creative must have its variable's exact width and height. Resize and check every image against the template's requirements **before** you create the creative, and use the preview to confirm the result. Meeting the technical requirements does not mean the retailer accepts the content: fonts, messaging, imagery and claims must also follow the retailer's creative guidelines, and the retailer can still reject the creative when reviewing it.
-</Warning>
-
-### What else a template tells you
-
-- **Format type**: the kind of ad the template builds. Standard Onsite Display formats carry their standard name, for example Commerce Display Spotlight, Commerce Display Grid Duet, Commerce Display Grid Shelf, Branding Display Spotlight Solo or Branding Display Grid Solo. A format built for one retailer only shows as Custom.
-- **Creative type**: for example Commerce Display (with products) or Standard Display (branding only).
-- **Product rules**, for commerce templates: how many product collections the ad needs, how many products per collection, how many products are displayed, and whether every collection must be filled. Products are not configured at the creative level: the Creative API only builds the branding section. You configure the products when you set up the line item, following the product rules of the template the creative was built on.
-
-### Branding section and product section
-
-A commerce ad has two parts. The **branding section**, usually on the left, holds the advertiser’s content: image, headline, text, call to action, legal text, more info text, and a pattern or background colour if the template has one. This is what the Creative API builds. The **product section**, usually on the right, only shows products, rendered the same way as the retailer’s organic product listings. It is set on the line item, not on the creative.
-
-## Assets
-
-An asset is a media file you upload once and reuse by its **asset ID**. Images are never sent inside a creative: you upload them first, then reference their asset IDs in the creative’s image variables.
-
-- Supported upload formats: **JPG, PNG and GIF.**
-- Uploading the same image twice returns the same asset ID, with a warning. Nothing is duplicated.
-- An asset is not tied to a creative until a creative references it. One asset can be used in several creatives.
-
-### Automatic image compression
-
-When a creative is created through the API, its images are **compressed automatically** to keep retailer pages fast. The file served to shoppers can therefore be lighter than, and may differ in format from, the file you uploaded. Compression keeps any Content Credentials (C2PA) embedded in the image. It does not change the template’s maximum file size, which still applies to the file you upload.
-
-### Image URLs in the ad response
-
-When a retailer renders a creative, the image URLs in the ad response point to Criteo’s Retail Media static domain. They are **different from the URLs you may see in the Commerce Max or Commerce Yield UI**:
-
-| Media | Domain |
-| --- | --- |
-| Images | `retailmedia-static-image.criteo.com` |
-
-The URL returned when you upload an asset is not on this domain. If you render ads and allowlist domains on your site or app (for example in a content security policy), allow this domain.
-
-## AI-generated content
-
-If an image was generated or modified with AI, **sign it with a Content Credential (C2PA) before you upload it.** The C2PA information is kept through upload and compression, and is delivered to the retailer when the ad renders.
-
-The API has no field to declare an asset as AI-generated: the Content Credential embedded in the file is the only signal.
-
-Content Credentials cannot say whether an asset features a **synthetic performer**: an AI-created person who could pass for a real one, such as an AI-generated model wearing the product. If an ad may run in New York or California and shows a synthetic performer, add the “Contains a synthetic performer” notice to the image itself before you upload it.
-
-## Creatives
-
-A creative belongs to **one account**, is built for **one retailer**, on **one template**. The retailer and the template are fixed at creation: to use another template, create a new creative.
-
-### A creative keeps the same ID forever
-
-Every creative has a **stable ID**, assigned at creation. It never changes when the creative is updated, and it is the same ID shown in the Criteo UI. Store it once and use it for every later read, update, preview or line item association.
-
-Behind the scenes, each update saves a new version of the creative. The API does not expose versions: when you read a creative by its ID, you always get its **latest version**, the one last saved. That version may not be serving yet (see [Approval and serving](#approval-and-serving)).
-
-### Updating a creative
-
-An update **replaces the creative entirely**: send the name and the full set of variable values, not only what changed. Values you leave out are removed. The creative keeps its ID, its retailer and its template.
-
-### Creative statuses
-
-| Status | Meaning |
-| --- | --- |
-| `ready` | The creative is valid and not attached to any line item yet. |
-| `inUse` | The creative is used by at least one line item. |
-| `archived` | The creative is no longer active. Archived creatives are excluded from search and lists. |
-
-Creatives cannot be archived or deleted through the API.
-
-```mermaid
-stateDiagram-v2
-  [*] --> ready: Creative created
-  ready --> inUse: Attached to a line item
-  ready --> archived
-  inUse --> archived
-```
-
-### Approval and serving
-
-When a brand or agency creates or updates a creative, the retailer may need to review it before it serves. Line items using the creative move to the new version **once it is approved to serve**. Until then, they keep serving the previously approved version. Retailers booking their own direct-sold line items do not need this approval.
-
-Review and approval happen outside the Creative API. On the line item, each creative carries an `approvalStatus`: it serves only once that status is `Approved` or `AutoApproved`. See [Manage Line Item Creatives](/retail-media/experimental/docs/line-item-creatives).
-
-## Previewing a creative
-
-The preview renders a **standalone creative**: its latest version, as saved in your creative library. It renders once for each platform and size the template defines (for example desktop and mobile web). Each rendering is a self-contained HTML document that includes the retailer’s template code, so **always display it in a sandboxed iframe**.
-
-Use the preview to check your content before attaching the creative to a line item, or to let your advertiser approve it in your own tool.
-
-The preview does not show the version serving on a given line item, which can be older if the latest version is waiting for approval.
-
-To see a creative in the retailer’s real environment, use the **Creative Live Demo** at line item level. It generates a code that you search for on the retailer’s website, and the ad then shows there as if it were serving. It runs in test mode, so views and clicks are not counted. Creative Live Demo is available only for retailers that have activated it.
-
-## Creatives and line items
-
-The creative answers *what the shopper sees*. The line item answers *where and when*. Keep in mind:
-
-- A creative can be attached to several line items, and it lists the line items it serves on.
-- For the **Auction** buy type, several creatives can be attached to the same line item.
-- Because the creative ID never changes, you do not need to update your line items after updating a creative.
-- **Products are not part of the creative.** For commerce templates, you configure product collections on the line item, and the template’s product rules apply there. Search results include these rules for each creative, so you know what the line item needs without reading the template again.
 
 ## What you can and cannot do through the API
 
