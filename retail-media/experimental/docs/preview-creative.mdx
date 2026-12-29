@@ -1,0 +1,66 @@
+---
+title: "Preview an Onsite Display creative"
+sidebarTitle: "Preview a creative"
+description: "How to render a creative as it will appear on the retailer's site, for each platform its template defines, before it serves."
+---
+
+This guide shows how to get a rendered preview of a creative. By the end, you will have one HTML rendering per platform and size, ready to display in your tool so you or your advertiser can check the creative.
+
+<Info>
+  This endpoint is available in the `Experimental` version of the Retail Media API.
+  Experimental endpoints may change without prior notice. See the [versioning policy](/criteo-apis/docs/versioning-policy) for details.
+</Info>
+
+---
+
+## Prerequisites
+
+Before calling this endpoint, ensure the following are in place:
+
+- **Auth scope**: `RetailMedia_Campaign_Read` — see [Authentication](/retail-media/experimental/docs/authentication)
+- **Account ID and creative ID**: the `accountId` that owns the creative and the creative's stable ID
+
+<Note>
+The preview shows the creative's **latest version**, as saved in your creative library. It does not show the version serving on a given line item, which can be older while the latest version waits for approval.
+</Note>
+
+---
+
+## Request
+
+[→ `GET /retail-media/accounts/{account-id}/creatives/{creative-id}/preview`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creatives-preview)
+
+By default, the response contains every platform the template defines. To get only one, add the `platform` query parameter: `desktop`, `mobileWeb`, `mobileApp`, `ios`, `android` or `mixed`.
+
+```bash
+curl -X GET "https://api.criteo.com/experimental/retail-media/accounts/1234/creatives/1850044/preview?platform=desktop" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Accept: application/json"
+```
+
+---
+
+## Response
+
+The response is JSON. Each item of `data.attributes.renderings` gives a `platform`, a `width` and `height` in pixels, and an `html` string: a self-contained HTML document. Display it in an iframe of that size, passing the HTML through the iframe's `srcdoc` attribute.
+
+For templates that show products, the rendering uses the products of the creative's line item, or sample products when it has none.
+
+<Warning>
+The HTML contains the retailer's template code. Always display it in a sandboxed iframe, never inject it directly into your page.
+</Warning>
+
+---
+
+## Verify
+
+A successful call returns HTTP `200` with at least one item in `data.attributes.renderings`, each with a non-empty `html`. If you passed `platform` and get no rendering, the template does not define a preview for that platform.
+
+---
+
+## Constraints
+
+| Limit | Value |
+|---|---|
+| Version previewed | Latest saved version only |
+| Renderings | One per platform and size the template defines |

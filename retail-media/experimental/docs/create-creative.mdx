@@ -1,0 +1,114 @@
+---
+title: "Create an Onsite Display creative"
+sidebarTitle: "Create a creative"
+description: "How to create an image creative on a retailer template from your own content, and get the stable creative ID you attach to line items."
+---
+
+This guide walks you through creating an Onsite Display creative: read the template, upload the images, then send the creative. By the end, you will have a creative in `ready` status and its stable ID, ready to attach to a line item.
+
+<Info>
+  These endpoints are available in the `Experimental` version of the Retail Media API.
+  Experimental endpoints may change without prior notice. See the [versioning policy](/criteo-apis/docs/versioning-policy) for details.
+</Info>
+
+---
+
+## Prerequisites
+
+Before calling these endpoints, ensure the following are in place:
+
+- **Auth scope**: `RetailMedia_Campaign_Read` (read the template), `RetailMedia_Campaign_Manage` (upload images, create the creative) — see [Authentication](/retail-media/experimental/docs/authentication)
+- **Account ID**: the `accountId` that will own the creative
+- **Retailer ID**: a `retailerId` of that account
+- **Template**: a `templateId` of that retailer and its variables — see [Find a creative template for a retailer](/retail-media/experimental/docs/find-creative-template)
+
+---
+
+## Steps
+
+### 1. Read the template
+
+[→ `GET /retail-media/retailers/{retailer-id}/templates/{template-id}`](/retail-media/experimental/reference/campaign/experimentalretail-mediaretailers-templates-1)
+
+List every variable with `required: true`, its `type` and its specification. You will send one value for each required variable, plus any optional ones you want to fill.
+
+### 2. Upload the images
+
+Upload each image that goes into a `files` variable with `POST /retail-media/assets`, one file per call, and save each returned `data.id`.
+
+### 3. Create the creative
+
+[→ `POST /retail-media/accounts/{account-id}/creatives`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creatives-1)
+
+Provide `name`, `retailerId`, `templateId` and `templateVariableValues` in `data.attributes`. Each value names its `templateVariableId` and sets exactly one value property, matching the variable's type:
+
+| Variable type | Value property |
+|---|---|
+| `text` | `textVariableValue.text` |
+| `files` | `filesVariableValue.assetIds` |
+| `color` | `colorVariableValue.color` |
+| `hyperlink` | `hyperlinkVariableValue.url` |
+| `choice` | `choiceVariableValue.chosenOptions` (option IDs) |
+| `video` | `videoVariableValue.assetId` |
+
+```bash
+curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/1234/creatives" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "attributes": {
+        "name": "Summer sale hero",
+        "retailerId": "301",
+        "templateId": "4012",
+        "templateVariableValues": [
+          { "templateVariableId": "desktop_background_image", "filesVariableValue": { "assetIds": ["<ASSET_ID>"] } },
+          { "templateVariableId": "headline", "textVariableValue": { "text": "Up to 30% off" } },
+          { "templateVariableId": "cta_color", "colorVariableValue": { "color": "#FFCC00" } },
+          { "templateVariableId": "landing-page", "hyperlinkVariableValue": { "url": "https://retailer.example/summer" } }
+        ]
+      }
+    }
+  }'
+```
+
+Save `data.id` from the response: this is the creative's stable ID. It never changes, and it is the ID you use to update, preview and attach the creative.
+
+<Warning>
+`retailerId` and `templateId` are strings, and they cannot be changed after creation. To build on another template, create a new creative.
+</Warning>
+
+<Warning>
+Each image must have its variable's exact `width` and `height`. Check every image against those, its variable's `maxBytes` and its `safeZone` before you create the creative, then check the result with [Preview an Onsite Display creative](/retail-media/experimental/docs/preview-creative).
+</Warning>
+
+<Note>
+Meeting the technical requirements does not mean the retailer accepts the content: fonts, messaging, imagery and claims must also follow the retailer's creative guidelines, and the retailer can still reject the creative when reviewing it.
+</Note>
+
+<Note>
+Images are compressed automatically when the creative is created. Content Credentials (C2PA) embedded in the images are kept.
+</Note>
+
+---
+
+## Verify
+
+A successful creation returns HTTP `200` with a non-empty `data.id`, `data.attributes.status` set to `ready` and an empty `data.attributes.lineItemIds`.
+
+To attach the creative to a line item, pass its `data.id` to [Manage Line Item Creatives](/retail-media/experimental/docs/line-item-creatives).
+
+---
+
+## Constraints
+
+| Limit | Value |
+|---|---|
+| `name` | Up to 255 characters, unique within the account |
+| `templateVariableValues` | At least one value, and a value for each required variable |
+| Text values | At most the variable's `maxChars` |
+| Color values | Hexadecimal, for example `#1A2B3C` |
+| Choice values | Between the variable's `minSelected` and `maxSelected` |
+| Files values | Between the variable's `minFiles` and `maxFiles` assets |
+| Template | Must be one of the retailer's templates |
+| Retailer | Must be a retailer of the account |
