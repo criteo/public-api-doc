@@ -1,317 +1,83 @@
 ---
-title: Line Item Core
-description: Create, retrieve, and manage the line items that control how a campaign delivers ads.
+title: Create and Submit a Line Item
+description: How to create, configure, update, and submit a line item for retailer review using the unified Line Item Core API.
 ---
 
-import { EndpointBadge } from "/snippets/EndpointBadge.jsx";
+This guide covers creating a line item under a campaign, updating its settings, and submitting it for retailer review before it can serve ads. By the end, you will have a line item in review status ready to go live once approved.
 
-## Overview
+---
 
-A line item is a unit within a campaign that controls how ads are delivered. It identifies the retailer where ads can run and holds delivery settings for its campaign type. A campaign can contain multiple line items.
+## Prerequisites
 
-The line item core endpoints are shared across campaign types. They expose common fields through one contract instead of separate Sponsored Products and Onsite Display routes.
+- **Auth scope**: `RetailMedia_Campaign_Manage` (create and update), `RetailMedia_Campaign_Read` (read) — see [Authentication](/retail-media/experimental/docs/authentication)
+- **Campaign ID**: an existing campaign ID (`SponsoredProducts Auction` or `OnsiteDisplay Auction` with automatic budgets)
 
-The referenced `campaignId` determines the line-item type. Create and update requests are polymorphic on `lineItemType`: the value selects which settings the request accepts, and it must match the type of the campaign on creation, or the line item's existing type on update. It cannot change the type. Type-specific settings are carried in a matching details object alongside the common attributes:
+---
 
-| `lineItemType` | Type-specific settings |
-| --- | --- |
-| `OnsiteDisplay` | Optional `onsiteDisplayDetails`. When sent, it must declare the campaign's buy type in `onsiteDisplayBuyType`. |
-| `SponsoredProduct` | None beyond the common attributes. |
+## Steps
 
-<Info>
-  Creation supports Onsite Display Auction and Sponsored Products Auction campaigns that use automatic budgets. Other operations target Onsite Display Auction campaigns.
-</Info>
+### 1. Create a line item
 
-This endpoint replaces the following type-specific creation routes, which remain available in the meantime:
+[→ `POST /retail-media/line-items`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items)
 
-- [Onsite Display Line Items](/retail-media/experimental/docs/onsite-display-line-items)
-- [Onsite Sponsored Products Line Items](/retail-media/experimental/docs/onsite-sponsored-products-line-items)
-- [Preferred Deals Line Items](/retail-media/experimental/docs/preferred-deals-line-items)
-
-## Endpoints
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/line-items/{line-item-id}` | Retrieve a consolidated view of a line item. |
-| `POST` | `/line-items` | Create a line item and optionally set its adaptive default bid. |
-| `PATCH` | `/line-items/{line-item-id}` | Update core settings, the adaptive default bid, or both. |
-
-## Get a Line Item
-
-Retrieves a consolidated view of a line item, including its core fields, targets, targeting configuration, and ad content (products and creatives).
-
-<EndpointBadge method="get">
-```http
-https://api.criteo.com/experimental/retail-media/line-items/{line-item-id}
-```
-</EndpointBadge>
-
-### Path Parameters
-
-| Parameter | Description |
-| --- | --- |
-| `line-item-id` | The unique identifier of the line item to retrieve. |
-
-### Response Attributes
-
-All attributes below are nested under `data.attributes`.
-
-| Attribute | Type | Description |
-| --- | --- | --- |
-| `core` | object | Core line item fields. Same shape as the `line-item` resource attributes returned by [Create](#create-a-line-item-core) and [Update](#update-a-line-item-core), always present when the request succeeds. |
-| `targeting` | object | Targets configured for the line item. See [Targeting](/retail-media/experimental/docs/line-item-targets#target-attributes) for the `targets[]` field descriptions. |
-| `targetingConfiguration` | object (optional) | Keyword strategy and frequency cap for the line item. See [Targeting Configuration](/retail-media/experimental/docs/line-item-targeting-configuration#targeting-configuration-attributes). |
-| `targetingConfiguration.conquesting.keywordStrategy` | string | The line item's keyword targeting strategy. |
-| `targetingConfiguration.frequencyCapping` | object (optional) | The configured cap, with `cappingCount` and `cappingDurationType`. Present when a cap is configured. |
-| `adContent` | object | Ad content associated with the line item. Omitted only when both `products` and `creatives` are unavailable. |
-| `adContent.products` | object | Products in the line item's product pool. |
-| `adContent.products.productType` | string | Type of products: `DisplayProduct` or `SponsoredProduct`. |
-| `adContent.products.displayProductDetails[]` | array | Display products, each with a `productId` and an `approvalStatus`. |
-| `adContent.products.sponsoredProductDetails[]` | array | Sponsored products, each with a `productId` and a `status`: `Active`, `Inactive`, `Expired`, `Removed` or `Deleted`. |
-| `adContent.creatives` | object | Creatives associated with the line item. Same shape as the resource described in [Line Item Creatives](/retail-media/experimental/docs/line-item-creatives#response-attributes), with `approvalStatus` populated on each creative. |
-
-**Sample Request**
+Provide `lineItemName`, `lineItemType`, `retailerId`, and `campaignId`. The line item inherits its flight dates from the campaign schedule. For the type-specific settings and the request rules, see the API Reference.
 
 ```bash
-curl -L -X GET \
-  'https://api.criteo.com/experimental/retail-media/line-items/112233445566778899' \
-  -H 'Accept: application/json' \
-  -H 'Authorization: Bearer <MY_ACCESS_TOKEN>'
-```
-
-**Sample Response** — `200 OK`
-
-```json
-{
-  "data": {
-    "id": "112233445566778899",
-    "type": "LineItemDetails",
-    "attributes": {
-      "core": {
-        "lineItemId": "112233445566778899",
-        "type": "OnsiteDisplay",
+curl -X POST "https://api.criteo.com/experimental/retail-media/line-items" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "type": "LineItem",
+      "attributes": {
+        "lineItemType": "OnsiteDisplay",
         "lineItemName": "Back-to-school display",
-        "defaultBid": 3.5,
-        "isPaused": false,
-        "budgetStatus": "BudgetAvailable",
-        "retailerId": "12345",
+        "retailerId": "1141",
         "campaignId": "987654321",
-        "effectiveFlightDates": {
-          "startDate": "2026-09-01T00:00:00Z",
-          "endDate": "2026-09-30T23:59:59Z"
-        },
-        "serveToOptOutUser": false,
+        "defaultBid": 3.5,
         "onsiteDisplayDetails": {
           "onsiteDisplayBuyType": "Auction",
-          "auctionDetails": {
-            "isDynamicMatch": true
-          }
-        }
-      },
-      "targeting": {
-        "targets": [
-          {
-            "targetType": "Category",
-            "negative": false,
-            "bidMultiplier": 1.5,
-            "approvalStatus": "Approved",
-            "categoryTargetDetails": {
-              "categoryId": "1001",
-              "includeChildren": true
-            }
-          }
-        ]
-      },
-      "targetingConfiguration": {
-        "conquesting": {
-          "keywordStrategy": "GenericAndBranded"
-        },
-        "frequencyCapping": {
-          "cappingCount": 3,
-          "cappingDurationType": "Day"
-        }
-      },
-      "adContent": {
-        "products": {
-          "productType": "DisplayProduct",
-          "displayProductDetails": [
-            {
-              "productId": "sku-12345",
-              "approvalStatus": "Approved"
-            }
-          ]
-        },
-        "creatives": {
-          "mediaType": "Display",
-          "creatives": [
-            {
-              "creative": {
-                "id": "123",
-                "modifiedAt": "2026-08-13T14:30:00Z"
-              },
-              "approvalStatus": "Approved",
-              "creativePreviewCode": "preview-code",
-              "creativeProductCollections": [
-                {
-                  "isMandatory": false,
-                  "products": [
-                    {
-                      "id": "sku-12345",
-                      "approvalStatus": "Approved"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
+          "isPaused": false
         }
       }
     }
-  },
-  "warnings": []
-}
+  }'
 ```
 
-### Partial Availability
+Save `data.id` from the response — this is the `lineItemId` used in all subsequent calls.
 
-`core`, including the adaptive bid lookup, is required: if the core fields or bid cannot be retrieved, the endpoint returns a non-`200` response with no `data`, forwarding the error and status code.
+Line items created through the API use Adaptive bidding: `defaultBid` is the bid cap that Criteo optimizes within. A new line item returns a `min-bid-cannot-be-determined` warning until it has a page type target and a creative; see [Check the minimum bid](#check-the-minimum-bid).
 
-When Adaptive bidding does not apply to the line item, `core.defaultBid` is null and the response includes a `line-item-default-bid-not-applicable` warning.
+### 2. Configure targets, products, and creatives
 
-`targeting`, `adContent.products`, and `adContent.creatives` are independently optional:
+Add the following to the line item:
 
-- If one of these is temporarily unavailable (for example, a downstream dependency failure), the response still returns `200 OK` with that attribute omitted and a warning appended to the top-level `warnings` array.
-- `adContent` itself is omitted only when both `products` and `creatives` are unavailable; if either succeeds, `adContent` is present with the other field omitted.
-- If a scope does not apply to the line item's type (for example, requesting creatives for a line item type that does not support them), the attribute is omitted **without** a warning, since the scope does not apply rather than being unavailable.
+- **Products**: required for both ad formats.
+- **Targeting**: optional for Sponsored Products, required for Onsite Display.
+- **Creatives**: required for Onsite Display only.
 
-| Warning Code | `instance` | Meaning |
-| --- | --- | --- |
-| `line-item-targeting-unavailable` | `@data/attributes/targeting` | Targeting could not be retrieved. |
-| `line-item-ad-content-products-unavailable` | `@data/attributes/adContent/products` | Products could not be retrieved. |
-| `line-item-ad-content-creatives-unavailable` | `@data/attributes/adContent/creatives` | Creatives could not be retrieved. |
-| `line-item-default-bid-not-applicable` | `@data/attributes/core/defaultBid` | Adaptive bidding does not apply; `core.defaultBid` is null. |
+For more information, see:
+- [Configure Line Item Targets](/retail-media/experimental/docs/line-item-targets)
+- [Manage Line Item Products](/retail-media/experimental/docs/line-item-products)
+- [Manage Line Item Creatives](/retail-media/experimental/docs/line-item-creatives)
 
-Clients should always inspect the `warnings` array, even on a `200 OK` response, since it can indicate that part of the consolidated view is incomplete.
+#### Check the minimum bid
 
-### Errors
+[→ `GET /retail-media/line-items/{lineItemId}/min-bid`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items-min-bid)
 
-| HTTP status | Description |
-| --- | --- |
-| `401` | The caller is not authenticated. |
-| `403` | The line item does not exist, or the caller cannot access it. |
-| `5xx` | The core line item or adaptive bid could not be retrieved; the error and status code are forwarded from the underlying service. |
-
----
-
-## Create a Line Item Core
-
-Creates a line item under an existing campaign and optionally sets its adaptive default bid in the same request.
-
-The campaign must be an Onsite Display Auction or Sponsored Products Auction campaign that uses automatic budgets. The line item takes its flight dates from the campaign schedule, and default line-item budgets are set up along with it.
-
-<EndpointBadge method="post">
-```http
-https://api.criteo.com/experimental/retail-media/line-items
-```
-</EndpointBadge>
-
-### Request Attributes
-
-| Attribute | Required | Description |
-| --- | --- | --- |
-| `lineItemType` | Yes | Type of line item: `SponsoredProduct` or `OnsiteDisplay`. Must match the type of the campaign, and selects which settings below apply. |
-| `lineItemName` | Yes | Display name of the line item. It must be unique within the campaign and contain 2–255 characters after trimming. |
-| `retailerId` | Yes | External ID of the retailer associated with the line item. If the campaign specifies a retailer, the line-item retailer must match it. |
-| `campaignId` | Yes | External ID of the existing campaign that owns the line item. Its type must match `lineItemType`. |
-| `defaultBid` | No | The default adaptive bid before targeting multipliers, in the line item's currency. Must be greater than `0` and less than `10000000000`. Omit or set to `null` to leave the bid unset. |
-| `serveToOptOutUser` | No | Whether ads can serve to users who opted out of personalization. |
-| `onsiteDisplayDetails` | No | `OnsiteDisplay` only. Onsite Display settings; omitted settings take their defaults. Not part of the `SponsoredProduct` request, and ignored if sent. |
-| `onsiteDisplayDetails.onsiteDisplayBuyType` | Yes, with `onsiteDisplayDetails` | `OnsiteDisplay` only. Buy type of the line item. Must match the buy type of the campaign. Only `Auction` is supported. |
-| `onsiteDisplayDetails.isPaused` | No | `OnsiteDisplay` only. Whether the line item is created paused. Defaults to `false`. |
-
-The resource `type` is `LineItem`. Do not send response-only fields such as `lineItemId`, `type`, `budgetStatus`, or `effectiveFlightDates` inside `attributes`.
-
-A missing `lineItemType`, or a value other than `SponsoredProduct` or `OnsiteDisplay` (including `Unknown`), is rejected with `400` when the request is read, without an error code. A value that differs from the campaign's type is rejected with `line-item-type-mismatch`. Nothing is created in either case.
-
-**Sample Request**
-
-<CodeGroup>
-
-```json Onsite Display
-{
-  "data": {
-    "type": "LineItem",
-    "attributes": {
-      "lineItemName": "Back-to-school display",
-      "retailerId": "12345",
-      "campaignId": "987654321",
-      "lineItemType": "OnsiteDisplay",
-      "defaultBid": 3.5,
-      "serveToOptOutUser": false,
-      "onsiteDisplayDetails": {
-        "onsiteDisplayBuyType": "Auction",
-        "isPaused": false
-      }
-    }
-  }
-}
-```
-
-```json Sponsored Products
-{
-  "data": {
-    "type": "LineItem",
-    "attributes": {
-      "lineItemName": "Back-to-school sponsored products",
-      "retailerId": "12345",
-      "campaignId": "987654322",
-      "lineItemType": "SponsoredProduct",
-      "defaultBid": 0.75,
-      "serveToOptOutUser": false
-    }
-  }
-}
-```
-
-</CodeGroup>
-
-### Response Attributes
-
-All attributes below are nested under `data.attributes`. The response includes the core fields and the configured adaptive default bid. It also carries read-only fields such as the following enum fields.
-
-| Attribute | Type | Description |
-| --- | --- | --- |
-| `type` | string | Type of line item: `SponsoredProduct` or `OnsiteDisplay`. |
-| `budgetStatus` | string | Whether the line item has budget headroom to serve ads: `BudgetAvailable`, `DailyBudgetReached`, `MonthlyBudgetReached`, `TotalBudgetReached` or `Unknown`. `Unknown` means the status could not be determined. |
-| `onsiteDisplayDetails.onsiteDisplayBuyType` | string | Buy type of an Onsite Display line item, which is the buy type of its campaign: `Auction`, `PreferredDeals`, `Sponsorship` or `Unknown`. `Unknown` means the campaign buy type is not recognized. Absent for Sponsored Products line items. |
-
-**Sample Response** — `201 Created`
+Once the line item has a page type target and at least one creative, get the minimum bid guidance and check that `defaultBid` is above `minBid`. The response gives the bidding type and, for that type, `minBid` and `recommendedMinBid`: `cpmMinBidDetails` for Onsite Display, `cpcMinBidDetails` for Sponsored Products.
 
 ```json
 {
   "data": {
-    "id": "112233445566778899",
-    "type": "LineItem",
+    "type": "LineItemMinBidResponse",
     "attributes": {
-      "lineItemId": "112233445566778899",
-      "type": "OnsiteDisplay",
-      "lineItemName": "Back-to-school display",
-      "defaultBid": 3.5,
-      "isPaused": false,
-      "budgetStatus": "BudgetAvailable",
-      "retailerId": "12345",
-      "campaignId": "987654321",
-      "effectiveFlightDates": {
-        "startDate": "2026-09-01T00:00:00Z",
-        "endDate": "2026-09-30T23:59:59Z"
+      "biddingType": "CpmBidding",
+      "cpmMinBidDetails": {
+        "minBid": 1.0,
+        "recommendedMinBid": 1.0
       },
-      "serveToOptOutUser": false,
-      "onsiteDisplayDetails": {
-        "onsiteDisplayBuyType": "Auction",
-        "auctionDetails": {
-          "isDynamicMatch": true
-        }
-      }
+      "cpcMinBidDetails": null
     }
   },
   "warnings": [],
@@ -319,150 +85,49 @@ All attributes below are nested under `data.attributes`. The response includes t
 }
 ```
 
-### Errors
+| Error (`400`) | Cause |
+|---|---|
+| `minimum-bid-guidance-requires-creative` | The line item has no creative yet |
+| `unsupported-bid-strategy` | The line item does not use Adaptive bidding |
 
-| HTTP status | Code | Description |
-| --- | --- | --- |
-| `400` | `line-item-type-mismatch` | `lineItemType` does not match the type of the campaign. |
-| `400` | `missing-buy-type` | `onsiteDisplayDetails` was sent without `onsiteDisplayBuyType`. |
-| `400` | `unsupported-buy-type` | `onsiteDisplayBuyType` is `PreferredDeals` or `Sponsorship`, which are not supported. |
-| `400` | `buy-type-mismatch` | `onsiteDisplayBuyType` does not match the buy type of the campaign. |
-| `400` | `invalid-line-item-attributes` | The type-specific attributes do not match the campaign or buy type, for example auction attributes supplied for a non-auction campaign. |
-| `400` | `invalid-name` | The name is blank or outside the supported length. |
-| `400` | `invalid-campaign-schedule` | The campaign has no schedule from which the API can derive the line item's flight dates. |
-| `400` | `invalid-retailer-id` | The retailer ID is improperly formatted or, when the campaign specifies a retailer, does not match it. |
-| `400` | `invalid-default-bid` | `defaultBid` is less than or equal to `0`, or greater than or equal to `10000000000`. |
-| `400` | `invalid-serve-to-opt-out-user` | `serveToOptOutUser` cannot be `true` because the retailer's preferences do not allow serving to opt-out users. |
-| `400` | `duplicate-name` | A line item with the same name already exists under the campaign. |
-| `400` | `unsupported-campaign-type` | The campaign is not an Auction campaign with automatic budgets, or its type is not supported by the current implementation. |
-| `401` | `unauthorized` | The caller is not authenticated. |
-| `403` | `forbidden` | The caller cannot create a line item for the target campaign and retailer. |
+### 3. Update the line item
 
-If the default bid and/or budgets cannot be set up after the line item is created, the request returns the error(s) and the line item is renamed with a `[FAILED]` prefix. Do not configure that line item further.
+[→ `PATCH /retail-media/line-items/{lineItemId}`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items-2)
+
+Use it to rename, pause, or change `defaultBid`. For the request rules, see the API Reference.
+
+### 4. Retrieve the full line item view
+
+[→ `GET /retail-media/line-items/{lineItemId}`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items-1)
+
+Returns a consolidated view including `core`, `targeting`, `targetingConfiguration`, and `adContent` (products and creatives), each with its `approvalStatus`. In `core`, the line item type is returned as `type`, and `isPaused` is at the root of `core`, not in `onsiteDisplayDetails`.
+
+Inspect the top-level `warnings` array even on `200 OK`:
+- A dependency failure sets the affected attribute to `null` and adds a warning rather than failing the whole request.
+- On a line item that does not use Adaptive bidding, `defaultBid` is omitted and a `line-item-default-bid-not-applicable` warning is returned.
+
+### 5. Submit the line item
+
+[→ `POST /retail-media/line-items/{lineItemId}/submit`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-items-submit)
+
+Submission applies to Onsite Display Auction line items. Submit once the line item has everything listed in [Constraints](#constraints). Configurations that need the retailer's review, such as keywords, categories, and creatives, are activated only after approval. Include an optional `comment` to give the retailer context.
+
+To see which configurations are under review, [retrieve the full line item view](#4-retrieve-the-full-line-item-view).
 
 ---
 
-## Update a Line Item Core
+## Verify
 
-Updates an existing line item. This is a partial update: only the fields included in the request body are changed. Omitted fields keep their current values.
+A successful create returns HTTP `201` with the new line item ID in `data.id`. A successful submit returns HTTP `204` with no body. After submission, a GET shows the products and creatives in `adContent`, and the targets in `targeting` that need review, with `approvalStatus: InReview`.
 
-`campaignId`, `retailerId`, the line item type, and the Onsite Display buy type cannot be changed after creation.
+---
 
-<EndpointBadge method="patch">
-```http
-https://api.criteo.com/experimental/retail-media/line-items/{line-item-id}
-```
-</EndpointBadge>
+## Constraints
 
-### Path Parameters
-
-| Parameter | Description |
-| --- | --- |
-| `line-item-id` | The unique identifier of the line item to update. |
-
-### Request Attributes
-
-| Attribute | Description |
-| --- | --- |
-| `lineItemType` | Required. Must match the current type of the line item: `SponsoredProduct` or `OnsiteDisplay`. The type cannot be changed. Selects which settings below apply. |
-| `lineItemName` | New display name. Must be unique within the campaign and contain 2–255 characters after trimming. |
-| `isPaused` | Set to `true` to pause the line item or `false` to unpause it. |
-| `defaultBid` | The default adaptive bid before targeting multipliers, in the line item's currency. Must be greater than `0` and less than `10000000000`. Omit or set to `null` to leave the bid unchanged. |
-| `serveToOptOutUser` | Whether ads can serve to users who opted out of personalization. |
-| `onsiteDisplayDetails` | `OnsiteDisplay` only. Onsite Display settings to change; omit it to leave them unchanged. Not part of the `SponsoredProduct` request, and ignored if sent. |
-| `onsiteDisplayDetails.onsiteDisplayBuyType` | `OnsiteDisplay` only. Required when you send `onsiteDisplayDetails`. Must match the current buy type of the line item, which cannot be changed. Only `Auction` is supported. |
-
-The resource `type` is `LineItem`. Do not send response-only fields such as `lineItemId`, `type`, `budgetStatus`, or `effectiveFlightDates` inside `attributes`.
-
-A missing `lineItemType`, or a value other than `SponsoredProduct` or `OnsiteDisplay` (including `Unknown`), is rejected with `400` when the request is read, without an error code. A value that differs from the line item's existing type is rejected with `line-item-type-mismatch`. Nothing is written in either case.
-
-**Sample Request**
-
-<CodeGroup>
-
-```json Onsite Display
-{
-  "data": {
-    "type": "LineItem",
-    "attributes": {
-      "lineItemName": "Back-to-school display — extended",
-      "lineItemType": "OnsiteDisplay",
-      "isPaused": true,
-      "defaultBid": 4.2,
-      "onsiteDisplayDetails": {
-        "onsiteDisplayBuyType": "Auction"
-      }
-    }
-  }
-}
-```
-
-```json Sponsored Products
-{
-  "data": {
-    "type": "LineItem",
-    "attributes": {
-      "lineItemName": "Back-to-school sponsored products — week 2",
-      "lineItemType": "SponsoredProduct",
-      "isPaused": true,
-      "defaultBid": 1.0
-    }
-  }
-}
-```
-
-</CodeGroup>
-
-The response attributes are the same as for [Create](#create-a-line-item-core).
-
-**Sample Response**
-
-```json
-{
-  "data": {
-    "id": "112233445566778899",
-    "type": "LineItem",
-    "attributes": {
-      "lineItemId": "112233445566778899",
-      "type": "OnsiteDisplay",
-      "lineItemName": "Back-to-school display — extended",
-      "defaultBid": 4.2,
-      "isPaused": true,
-      "budgetStatus": "BudgetAvailable",
-      "retailerId": "12345",
-      "campaignId": "987654321",
-      "effectiveFlightDates": {
-        "startDate": "2026-09-01T00:00:00Z",
-        "endDate": "2026-09-30T23:59:59Z"
-      },
-      "serveToOptOutUser": false,
-      "onsiteDisplayDetails": {
-        "onsiteDisplayBuyType": "Auction",
-        "auctionDetails": {
-          "isDynamicMatch": true
-        }
-      }
-    }
-  },
-  "warnings": [],
-  "errors": []
-}
-```
-
-### Errors
-
-| HTTP Status | Code | Description |
-| --- | --- | --- |
-| `400` | `invalid-name` | The name is blank or outside the supported length. |
-| `400` | `duplicate-name` | A line item with the same name already exists under the campaign. |
-| `400` | `line-item-type-mismatch` | `lineItemType` does not match the line item's existing type. |
-| `400` | `missing-buy-type` | `onsiteDisplayDetails` was sent without `onsiteDisplayBuyType`. |
-| `400` | `unsupported-buy-type` | `onsiteDisplayBuyType` is `PreferredDeals` or `Sponsorship`, which are not supported. |
-| `400` | `buy-type-mismatch` | `onsiteDisplayBuyType` does not match the line item's existing buy type. |
-| `400` | `invalid-line-item-attributes` | The type-specific attributes do not match the line item's campaign or buy type, for example auction attributes supplied for a non-auction line item. |
-| `400` | `invalid-default-bid` | `defaultBid` is less than or equal to `0`, or greater than or equal to `10000000000`. |
-| `400` | `unsupported-line-item-type` | `defaultBid` was supplied for a line item type other than Onsite Display Auction or Sponsored Products Auction. |
-| `400` | `unsupported-bid-strategy` | `defaultBid` was supplied for a line item that does not use Adaptive bidding. |
-| `400` | `invalid-serve-to-opt-out-user` | `serveToOptOutUser` cannot be `true` because the retailer's preferences do not allow serving to opt-out users. |
-| `401` | `unauthorized` | The caller is not authenticated. |
-| `403` | `forbidden` | The caller cannot update this line item. |
+| Limit | Value |
+|---|---|
+| `campaignId`, `retailerId`, `lineItemType`, buy type | Immutable after creation |
+| `defaultBid` | Adaptive bidding only. The most the line item bids before multipliers: max CPC for Sponsored Products, max CPM for Onsite Display |
+| `min-bid` | Adaptive bidding only. Requires a creative on the line item |
+| Submit | Onsite Display Auction line items only. Requires products, targeting, and creatives |
+| `lineItemName` | 2–255 characters after trimming, unique within the campaign |

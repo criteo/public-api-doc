@@ -1,258 +1,67 @@
 ---
 title: Search Line Items
-description: Query line items accessible from demand or supply accounts.
+description: How to retrieve line items in bulk from demand or supply accounts using the experimental Line Item Search API.
 ---
 
-import { EndpointBadge } from "/snippets/EndpointBadge.jsx";
-
-## Overview
-
-The search endpoints let you retrieve line items in bulk by filtering on account, campaign, retailer, or line item IDs. Two variants are available depending on the account type you are operating from:
-
-- **Demand search** — query line items accessible from one or more demand accounts.
-- **Supply search** — query line items accessible from a supply account and its retailers.
-
-Both endpoints require the `RetailMedia_Campaign_Read` scope.
-
-## Endpoints
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `POST` | `/line-items/demand-search` | Search line items from demand accounts. |
-| `POST` | `/line-items/supply-search` | Search line items from a supply account. |
-
-## Filters and pagination
-
-- **Demand search** limits results to accessible accounts in the scope set by `accountIds`. If you provide campaign or line item IDs, a result must also match at least one ID from either list.
-- **Supply search** limits results to the requested `retailerIds` accessible under `supplyAccountId`. A result must also match `relationship` when supplied and at least one ID from either list when you provide campaign or line item IDs.
-
-To skip an optional filter, omit its array or send `[]`. An ID that cannot be matched contributes no results. If you supply filter IDs and none match, the response is `200 OK` with an empty `data` array. Explicit `null` is invalid for all ID arrays.
-
-Set pagination in the top-level `meta` object alongside `data`. Both fields are optional.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `meta.limit` | integer | Maximum number of results to return. Accepts 1–10,000 and defaults to 10,000. |
-| `meta.offset` | integer | Zero-based offset. Defaults to 0. |
-
-The response includes `meta.count` for the total number of matches before pagination, plus the applied `meta.limit` and `meta.offset`.
-
-## Search Line Items — Demand
-
-Returns line items accessible from the specified demand accounts, with optional filters on campaign and line item IDs.
-
-<EndpointBadge method="post">
-```http
-https://api.criteo.com/experimental/retail-media/line-items/demand-search
-```
-</EndpointBadge>
-
-### Request Attributes
-
-Demand search requires at least one account ID in `accountIds`.
-
-| Attribute | Required | Type | Description |
-| --- | --- | --- | --- |
-| `accountIds` | Yes | array of strings | Demand account IDs to search from. |
-| `includeChildrenAccounts` | No | boolean | When `true`, includes line items from child or sub-accounts of the specified accounts. |
-| `campaignIds` | No | array of strings | Filter results to line items belonging to these campaigns. Maximum 1,000 IDs. |
-| `lineItemIds` | No | array of strings | Filter results to these specific line item IDs. Maximum 1,000 IDs. |
-
-**Sample Request**
-
-```json
-{
-  "data": {
-    "type": "SearchDemandAccountLineItemsInput",
-    "attributes": {
-      "accountIds": ["111222333"],
-      "campaignIds": ["987654321"]
-    }
-  },
-  "meta": {
-    "limit": 50,
-    "offset": 0
-  }
-}
-```
-
-### Response Attributes
-
-The response returns a paginated `data` array of resources with type `DemandAccountLineItem`. Each item's `attributes` contains these fields.
-
-| Attribute | Type | Description |
-| --- | --- | --- |
-| `lineItemId` | string | Unique identifier of the line item. |
-| `lineItemName` | string | Display name of the line item. |
-| `accountId` | string | The account that owns the line item's campaign. |
-| `campaignId` | string | The campaign the line item belongs to. |
-| `retailerId` | string | The retailer associated with the line item. |
-| `lineItemType` | string | Type of line item: `SponsoredProduct` or `OnsiteDisplay`. |
-| `buyType` | string | Buy model: `Auction`, `PreferredDeals`, or `Sponsorship`. |
-| `isPaused` | boolean | Indicates whether the line item is paused. |
-| `flightDates.startDate` | string | When the line item becomes active. |
-| `flightDates.endDate` | string | When the line item expires. |
-| `serveToOptOutUser` | boolean | Whether ads serve to users who opted out of personalization. |
-| `onsiteDisplay.auction.isDynamicMatch` | boolean | Onsite Display Auction: whether dynamic matching is enabled. |
-| `budgetStatus` | string | Whether the line item has budget headroom to serve ads: `BudgetAvailable`, `DailyBudgetReached`, `MonthlyBudgetReached`, `TotalBudgetReached` or `Unknown`. `Unknown` means the status could not be determined. |
-
-**Sample Response**
-
-```json
-{
-  "data": [
-    {
-      "id": "112233445566778899",
-      "type": "DemandAccountLineItem",
-      "attributes": {
-        "lineItemId": "112233445566778899",
-        "lineItemName": "Back-to-school display",
-        "accountId": "111222333",
-        "campaignId": "987654321",
-        "retailerId": "12345",
-        "lineItemType": "OnsiteDisplay",
-        "buyType": "Auction",
-        "budgetStatus": "BudgetAvailable",
-        "isPaused": false,
-        "flightDates": {
-          "startDate": "2026-09-01T00:00:00Z",
-          "endDate": "2026-09-30T23:59:59Z"
-        },
-        "serveToOptOutUser": false,
-        "onsiteDisplay": {
-          "auction": {
-            "isDynamicMatch": true
-          }
-        }
-      }
-    }
-  ],
-  "warnings": [],
-  "errors": [],
-  "meta": {
-    "count": 1,
-    "limit": 50,
-    "offset": 0
-  }
-}
-```
-
-### Errors
-
-| HTTP Status | Code | Description |
-| --- | --- | --- |
-| `400` | `missing-request-body` | The request body is missing. |
-| `400` | `missing-account-ids` | `accountIds` is missing or empty. |
-| `400` | `json-serialization-error` | An ID array was set to `null`. |
-| `400` | `too-many-account-ids` | More than 25 account IDs were supplied. |
-| `400` | `too-many-campaign-ids` | More than 1,000 campaign IDs were supplied. |
-| `400` | `too-many-line-item-ids` | More than 1,000 line item IDs were supplied. |
-| `400` | `invalid-offset` | `offset` is less than `0`. |
-| `400` | `invalid-limit` | `limit` is outside the allowed range. |
-| `401` | `unauthorized` | The caller is not authenticated. |
-| `403` | `forbidden` | The caller lacks the required API permissions. |
+This guide covers searching for line items across accounts — from either a demand or supply perspective. By the end, you will have a paginated list of line items with their core fields and budget status.
 
 ---
 
-## Search Line Items — Supply
+## Prerequisites
 
-Returns line items accessible to the supply account for the requested retailers. You can also filter by campaign ID, line-item ID, or supply relationship.
+- **Auth scope**: `RetailMedia_Campaign_Read` — see [Authentication](/retail-media/experimental/docs/authentication)
+- **Account ID**: a demand `accountId` for demand search, or a `supplyAccountId` + `retailerIds` for supply search
 
-<EndpointBadge method="post">
-```http
-https://api.criteo.com/experimental/retail-media/line-items/supply-search
-```
-</EndpointBadge>
+---
 
-### Request Attributes
+## Steps
 
-Supply search requires a `supplyAccountId` and at least one retailer ID in `retailerIds`.
+### 1. Search line items from a demand account
 
-| Attribute | Required | Type | Description |
-| --- | --- | --- | --- |
-| `supplyAccountId` | Yes | string | The supply account ID to search from. |
-| `retailerIds` | Yes | array of strings | One or more retailer IDs to filter results by. At least one is required. Maximum 1,000 IDs. |
-| `relationship` | No | string | Filter by supply relationship. Accepted values: `Direct`, `PrivateMarket`, `Network`, `AnyIndirect`. When omitted, all relationships are returned. |
-| `campaignIds` | No | array of strings | Filter results to line items belonging to these campaigns. Maximum 1,000 IDs. |
-| `lineItemIds` | No | array of strings | Filter results to these specific line item IDs. Maximum 1,000 IDs. |
+[→ `POST /retail-media/line-items/demand-search`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-itemsdemand-search)
 
-**Sample Request**
+Provide one or more `accountIds` (up to 25). Optionally filter by `campaignIds` or `lineItemIds` (up to 1,000 each). Set `includeChildrenAccounts: true` to include sub-accounts. Set pagination in the top-level `meta` object, next to `data`.
 
-```json
-{
-  "data": {
-    "type": "SearchSupplyAccountLineItemsInput",
-    "attributes": {
-      "supplyAccountId": "444555666",
-      "retailerIds": ["12345"],
-      "relationship": "Direct"
-    }
-  },
-  "meta": {
-    "limit": 50,
-    "offset": 0
-  }
-}
-```
-
-### Response Attributes
-
-The response returns a paginated `data` array of resources with type `SupplyAccountLineItem`, using the same [attributes](#response-attributes) as demand search.
-
-**Sample Response**
-
-```json
-{
-  "data": [
-    {
-      "id": "112233445566778899",
-      "type": "SupplyAccountLineItem",
+```bash
+curl -X POST "https://api.criteo.com/experimental/retail-media/line-items/demand-search" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "type": "SearchDemandAccountLineItemsInput",
       "attributes": {
-        "lineItemId": "112233445566778899",
-        "lineItemName": "Back-to-school display",
-        "accountId": "111222333",
-        "campaignId": "987654321",
-        "retailerId": "12345",
-        "lineItemType": "OnsiteDisplay",
-        "buyType": "Auction",
-        "budgetStatus": "BudgetAvailable",
-        "isPaused": false,
-        "flightDates": {
-          "startDate": "2026-09-01T00:00:00Z",
-          "endDate": "2026-09-30T23:59:59Z"
-        },
-        "serveToOptOutUser": false,
-        "onsiteDisplay": {
-          "auction": {
-            "isDynamicMatch": true
-          }
-        }
+        "accountIds": ["4567891234567891"],
+        "campaignIds": ["987654321"]
       }
+    },
+    "meta": {
+      "limit": 50,
+      "offset": 0
     }
-  ],
-  "warnings": [],
-  "errors": [],
-  "meta": {
-    "count": 1,
-    "limit": 50,
-    "offset": 0
-  }
-}
+  }'
 ```
 
-### Errors
+### 2. Search line items from a supply account
 
-| HTTP Status | Code | Description |
-| --- | --- | --- |
-| `400` | `missing-request-body` | The request body is missing. |
-| `400` | `missing-supply-account-id` | `supplyAccountId` is missing or blank. |
-| `400` | `missing-retailer-ids` | `retailerIds` is missing or empty. |
-| `400` | `invalid-relationship` | `relationship` is not an accepted value. |
-| `400` | `too-many-retailer-ids` | More than 1,000 retailer IDs were supplied. |
-| `400` | `json-serialization-error` | An ID array was set to `null`. |
-| `400` | `too-many-campaign-ids` | More than 1,000 campaign IDs were supplied. |
-| `400` | `too-many-line-item-ids` | More than 1,000 line item IDs were supplied. |
-| `400` | `invalid-offset` | `offset` is less than `0`. |
-| `400` | `invalid-limit` | `limit` is outside the allowed range. |
-| `401` | `unauthorized` | The caller is not authenticated. |
-| `403` | `forbidden` | The caller lacks the required API permissions. |
+[→ `POST /retail-media/line-items/supply-search`](/retail-media/experimental/reference/campaign/experimentalretail-medialine-itemssupply-search)
+
+Provide `supplyAccountId` and at least one `retailerId`. Optionally filter by `relationship` to scope results to a specific supply relationship type.
+
+---
+
+## Verify
+
+A successful response returns HTTP `200` with a `data` array and a `meta` object containing `count` (total matches), `limit`, and `offset`. Each item includes `lineItemId`, `lineItemName`, `lineItemType`, `budgetStatus`, `isPaused`, and `flightDates`.
+
+---
+
+## Constraints
+
+| Limit | Value |
+|---|---|
+| Max `accountIds` (demand search) | 25 |
+| Max `campaignIds` / `lineItemIds` / `retailerIds` per request | 1,000 each |
+| Optional filters | Omit the array or send `[]`. `null` is rejected (`json-serialization-error`) |
+| Max page size (`meta.limit`) | 10,000 (default) |
+| `relationship` values | `Direct`, `PrivateMarket`, `Network`, `AnyIndirect` |
+| Supply search | `retailerIds` is required — at least one must be provided |

@@ -29,11 +29,11 @@ The dev portal nav is organized into three layers:
 |---|---|
 | **Concepts** | Explain what something is — data model, architecture, pricing logic. No curl examples. |
 | **API Workflows** | Goal-oriented guides: one guide per developer job-to-be-done. Curl examples, steps, verify. |
-| **Reference Pages for LLMs** | Dense structured pages for LLM consumption: hard limits, error codes, field matrices, semantic patterns. No prose padding. |
+| **Rules & Limits** | Dense structured pages for LLM consumption: hard limits, error codes, field matrices, semantic patterns. No prose padding. |
 
 The API Reference (auto-generated from OAS) sits below these three layers.
 
-**Ownership:** Reference Pages for LLMs are owned and maintained by the documentation team. API contributors should only create or edit content in **Concepts** and **API Workflows**.
+**Ownership:** Rules & Limits pages are owned and maintained by the documentation team. API contributors should only create or edit content in **Concepts** and **API Workflows**.
 
 ## Workflow Guide Template
 
@@ -46,6 +46,7 @@ New API Workflow guides must follow the template at `retail-media/docs/_workflow
 **Key rules:**
 - Guides document workflows, not endpoints. The API Reference covers individual endpoints — do not duplicate field tables here.
 - One curl example per guide (the most important request in the flow). Requests only — no response examples.
-- Every endpoint mentioned in a step must link to its API Reference page using the pattern `[→ \`METHOD /path\`](/retail-media/reference/[operation-id])`.
+- Exception: add a short response example only when the response shape cannot be deduced from the request or the API Reference (for example, a response whose fields depend on a type). Keep it minimal.
+- Every endpoint mentioned in a step must link to its API Reference page using the pattern `[→ \`METHOD /path\`](/retail-media/v2026.07/reference/[tag]/[page])`, copying the path from the endpoint's page in the API Reference tab.
 - Verify section is required: name the specific field and value that confirms success.
 - Prerequisites section is required: auth scope, required IDs, and any resource that must exist before the first call.

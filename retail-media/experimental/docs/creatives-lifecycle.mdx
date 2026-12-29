@@ -1,0 +1,60 @@
+---
+title: "Creative Lifecycle"
+sidebarTitle: "Creative Lifecycle"
+description: "How a creative is identified, updated, approved and previewed: the stable ID, latest and serving versions, and statuses."
+---
+
+<Info>
+  These endpoints are available in the `Experimental` version of the Retail Media API.
+  Experimental endpoints may change without prior notice. See the [versioning policy](/criteo-apis/docs/versioning-policy) for details.
+</Info>
+
+This page explains what happens to a creative after you create it: its stable ID, its versions and statuses, approval, and preview. For the full picture, start with [Onsite Display Creatives](/retail-media/experimental/docs/creatives-concepts).
+
+## One account, one retailer, one template
+
+A creative belongs to **one account**, is built for **one retailer**, on **one template**. The retailer and the template are fixed at creation: to use another template, create a new creative.
+
+### A creative keeps the same ID forever
+
+Every creative has a **stable ID**, assigned at creation. It never changes when the creative is updated, and it is the same ID shown in the Criteo UI. Store it once and use it for every later read, update, preview or line item association.
+
+Behind the scenes, each update saves a new version of the creative. The API does not expose versions: when you read a creative by its ID, you always get its **latest version**, the one last saved. That version may not be serving yet (see [Approval and serving](#approval-and-serving)).
+
+### Updating a creative
+
+An update **replaces the creative entirely**: send the name and the full set of variable values, not only what changed. Values you leave out are removed. The creative keeps its ID, its retailer and its template.
+
+### Creative statuses
+
+| Status | Meaning |
+| --- | --- |
+| `ready` | The creative is valid and not attached to any line item yet. |
+| `inUse` | The creative is used by at least one line item. |
+| `archived` | The creative is no longer active. Archived creatives are excluded from search and lists. |
+
+Creatives cannot be archived or deleted through the API.
+
+```mermaid
+stateDiagram-v2
+  [*] --> ready: Creative created
+  ready --> inUse: Attached to a line item
+  ready --> archived
+  inUse --> archived
+```
+
+### Approval and serving
+
+When a brand or agency creates or updates a creative, the retailer may need to review it before it serves. Line items using the creative move to the new version **once it is approved to serve**. Until then, they keep serving the previously approved version. Retailers booking their own direct-sold line items do not need this approval.
+
+Review and approval happen outside the Creative API. On the line item, each creative carries an `approvalStatus`: it serves only once that status is `Approved` or `AutoApproved`. See [Manage Line Item Creatives](/retail-media/experimental/docs/line-item-creatives).
+
+## Previewing a creative
+
+The preview renders a **standalone creative**: its latest version, as saved in your creative library. It renders once for each platform and size the template defines (for example desktop and mobile web). Each rendering is a self-contained HTML document that includes the retailer’s template code, so **always display it in a sandboxed iframe**.
+
+Use the preview to check your content before attaching the creative to a line item, or to let your advertiser approve it in your own tool.
+
+The preview does not show the version serving on a given line item, which can be older if the latest version is waiting for approval.
+
+To see a creative in the retailer’s real environment, use the **Creative Live Demo** at line item level. It generates a code that you search for on the retailer’s website, and the ad then shows there as if it were serving. It runs in test mode, so views and clicks are not counted. Creative Live Demo is available only for retailers that have activated it.

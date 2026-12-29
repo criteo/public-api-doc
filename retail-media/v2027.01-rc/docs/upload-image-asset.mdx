@@ -1,0 +1,69 @@
+---
+title: "Upload an image asset"
+sidebarTitle: "Upload an image"
+description: "How to upload an image file and get the asset ID you reference when you create or update an Onsite Display creative."
+---
+
+This guide shows how to upload an image to Criteo before using it in a creative. By the end, you will have an asset ID ready to reference in a creative's image variable.
+
+---
+
+## Prerequisites
+
+Before calling this endpoint, ensure the following are in place:
+
+- **Auth scope**: `RetailMedia_Campaign_Manage` — see [Authentication](/retail-media/v2027.01-rc/docs/authentication)
+- **An image that meets the technical requirements**: a JPEG, PNG or GIF file that matches the template variable you will use it in (file type, maximum size, exact width and height, safe zone) — see [Find a creative template for a retailer](/retail-media/v2027.01-rc/docs/find-creative-template)
+- **AI-generated images**: if the image was generated or modified with AI, sign it with a Content Credential (C2PA) before you upload it
+- **Synthetic performers**: if the image shows an AI-created person who could pass for a real one and the ad may run in New York or California, add the "Contains a synthetic performer" notice to the image itself. Content Credentials cannot carry this information
+
+<Note>
+Technical requirements only cover the file itself. Meeting them does not mean the retailer accepts the content: fonts, messaging, imagery and claims must also follow the retailer's creative guidelines, and the retailer can still reject the creative when reviewing it.
+</Note>
+
+---
+
+## Request
+
+**Endpoint:** `POST /retail-media/assets`
+
+Send the file as `multipart/form-data` in a field named `AssetFile`. Upload one file per call.
+
+```bash
+curl -X POST "https://api.criteo.com/2027-01/retail-media/assets" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -F "AssetFile=@summer-hero-970x250.jpg"
+```
+
+<Warning>
+When you upload an image, Criteo does not know yet which creative or template it will be used in, so the upload does not check its dimensions against a template. Check each image against its template variable before you use it.
+</Warning>
+
+---
+
+## Response
+
+Save `data.id`: this is the asset ID you put in `filesVariableValue.assetIds` when you create or update a creative.
+
+`data.attributes.fileLocation` links to the uploaded file, so you can check it. It is not the URL retailers use to render the ad.
+
+<Note>
+Uploading a file that already exists returns the existing asset, with a warning. Nothing is duplicated.
+</Note>
+
+---
+
+## Verify
+
+A successful upload returns HTTP `200` with a non-empty `data.id` and `data.attributes.fileExtension` matching your file. A warning in `warnings` only means the file was already uploaded: the returned ID is still valid.
+
+---
+
+## Constraints
+
+| Limit | Value |
+|---|---|
+| Accepted file types | JPEG, PNG, GIF |
+| Maximum file size | 25 MB |
+| Empty file | Rejected |
+| Files per call | 1 |

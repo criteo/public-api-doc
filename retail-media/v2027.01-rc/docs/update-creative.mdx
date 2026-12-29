@@ -1,0 +1,76 @@
+---
+title: "Update an Onsite Display creative"
+sidebarTitle: "Update a creative"
+description: "How to change the name, texts, images, colours or links of an existing creative while keeping its ID."
+---
+
+This guide shows how to update a creative's content. By the end, the creative's latest version will carry your changes under the same creative ID, and the line items using it will move to that version once it is approved to serve.
+
+---
+
+## Prerequisites
+
+Before calling this endpoint, ensure the following are in place:
+
+- **Auth scope**: `RetailMedia_Campaign_Manage` — see [Authentication](/retail-media/v2027.01-rc/docs/authentication)
+- **Account ID and creative ID**: the `accountId` that owns the creative and the creative's stable ID, returned when it was created or found with [Search and list Onsite Display creatives](/retail-media/v2027.01-rc/docs/search-creatives)
+- **New images**, if you change any: uploaded and their asset IDs saved — see [Upload an image asset](/retail-media/v2027.01-rc/docs/upload-image-asset)
+
+---
+
+## Request
+
+**Endpoint:** `PUT /retail-media/accounts/{account-id}/creatives/{creative-id}`
+
+An update **replaces the creative entirely**. Provide `name` and the full `templateVariableValues`, including the values you do not change. Values you leave out are removed.
+
+Start from the creative's current content: read it with `GET /retail-media/accounts/{account-id}/creatives/{creative-id}`, change what you need, and send back `name` and `templateVariableValues`.
+
+```bash
+curl -X PUT "https://api.criteo.com/2027-01/retail-media/accounts/1234/creatives/1850044" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "data": {
+      "attributes": {
+        "name": "Summer sale hero",
+        "templateVariableValues": [
+          { "templateVariableId": "desktop_background_image", "filesVariableValue": { "assetIds": ["<NEW_ASSET_ID>"] } },
+          { "templateVariableId": "headline", "textVariableValue": { "text": "Up to 40% off" } },
+          { "templateVariableId": "cta_color", "colorVariableValue": { "color": "#FFCC00" } },
+          { "templateVariableId": "landing-page", "hyperlinkVariableValue": { "url": "https://retailer.example/summer" } }
+        ]
+      }
+    }
+  }'
+```
+
+<Warning>
+Do not send `retailerId` or `templateId`: the creative keeps its own, and the new values are validated against its template. To use another template, create a new creative.
+</Warning>
+
+---
+
+## Response
+
+The response carries the creative with the same `data.id`. You do not need to update the line items using it: they keep referencing the same ID.
+
+<Note>
+Line items move to the new version once it is approved to serve. Until then they keep serving the previously approved version, so the latest version you read or preview may not be live yet.
+</Note>
+
+---
+
+## Verify
+
+A successful update returns HTTP `200` with the same `data.id` you sent in the path, and a `data.attributes.updatedAt` later than before the call. Check the new content with [Preview an Onsite Display creative](/retail-media/v2027.01-rc/docs/preview-creative).
+
+---
+
+## Constraints
+
+| Limit | Value |
+|---|---|
+| Update mode | Full replacement: omitted values are removed |
+| Retailer and template | Cannot change |
+| Validation | Same rules as on creation — see [Create an Onsite Display creative](/retail-media/v2027.01-rc/docs/create-creative) |

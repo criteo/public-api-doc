@@ -349,3 +349,76 @@ actions:
   - target: "$.paths['/2026-07/retail-media/reports/{reportId}/status'][*]"
     update:
       tags: ["Performance Reporting"]
+
+  # Report output: the spec only describes a binary string with no example.
+  # Add sample data so the 200 response shows what each report type returns.
+  - target: "$.paths['/2026-07/retail-media/reports/{reportId}/output'].get.responses['200']"
+    update:
+      description: >-
+        The report data. The shape depends on the `format` set when the report was requested
+        (`json`, `json-compact`, `json-newline` or `csv`). Examples are shown for each report type.
+      content:
+        application/json:
+          examples:
+            performance:
+              summary: Performance report (json-compact)
+              value:
+                columns: ["date", "campaignName", "lineItemName", "impressions", "clicks", "spend", "roas"]
+                data:
+                  - ["2026-05-01", "Spring Sale - Kitchen Search", "Spring Sale - Kitchen Search - Broad", 2176050, 6461, 15506.65, 22.14]
+                  - ["2026-05-02", "Spring Sale - Kitchen Search", "Spring Sale - Kitchen Search - Broad", 1902829, 6396, 15295.60, 20.36]
+                  - ["2026-05-03", "Spring Sale - Kitchen Search", "Spring Sale - Kitchen Search - Broad", 2061778, 6782, 16234.17, 21.70]
+                rows: 3
+            missedOpportunities:
+              summary: Missed Opportunities report (json-compact)
+              value:
+                columns: ["date", "lineItemId", "lineItemName", "missedTraffic", "missedSpend", "capoutHour"]
+                data:
+                  - ["2026-05-01", "301234567890123457", "Spring Sale - Kitchen Search - Broad", 0.0, 0.0, "No cap-out"]
+                  - ["2026-05-02", "301234567890123457", "Spring Sale - Kitchen Search - Broad", 0.148558, 2676.70, "20:00"]
+                  - ["2026-05-03", "301234567890123457", "Spring Sale - Kitchen Search - Broad", 0.155921, 2813.52, "20:00"]
+                rows: 3
+            attributedTransactions:
+              summary: Attributed Transactions report (json-compact)
+              value:
+                columns: ["advertisedDate", "advertisedProductName", "purchasedProductName", "advertisedToPurchasedProductRelationship", "attributedSales", "attributedUnits"]
+                data:
+                  - ["2026-04-17", "Brand X 36-in French Door Refrigerator - Stainless Steel", "Brand X Front Load Washer - Matte Black", "same brand", 879.99, 1]
+                  - ["2026-04-17", "Brand X Front Load Washer & Dryer WashTower - Graphite Steel", "Brand X Stackable Front Load Washer - White", "same category", 829.99, 1]
+                rows: 2
+            revenue:
+              summary: Revenue report (json)
+              value:
+                - date: "2026-12-10"
+                  brandName: "Brand A"
+                  mediaType: "Unknown"
+                  revenue: 0.958
+                  impressions: 1166
+                  clicks: 2
+                - date: "2026-12-10"
+                  brandName: "Multi-Brand Preferred Deals Ad"
+                  mediaType: "Display"
+                  revenue: 660.092656
+                  impressions: 17386
+                  clicks: 3931
+            fillRate:
+              summary: Fill Rate report (json)
+              value:
+                - date: "2026-12-10"
+                  pageTypeName: "category"
+                  fillRate: 0.1632
+                  availablePlacements: 172646
+                  unfilledPlacements: 149670
+                - date: "2026-12-10"
+                  pageTypeName: "checkout"
+                  fillRate: 0.5933
+                  availablePlacements: 18668
+                  unfilledPlacements: 7593
+            unfilledPlacements:
+              summary: Unfilled Placements report (json)
+              value:
+                - date: "2026-12-10"
+                  adServerType: "Criteo"
+                  totalUnfilledPlacements: 964625
+                  availablePlacements: 1282672
+                  coverageRate: 0.6802969861981017

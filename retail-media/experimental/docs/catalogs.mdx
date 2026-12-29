@@ -1,30 +1,24 @@
 ---
 title: Catalog
-original_file: to-migrate/criteo-dev-portal-full-export/merged_export/Retail_Media/v2026-preview/docs/Guides for Retail Media API/catalogs/index.md
+description: A merchant's product catalog in Criteo, updated through product imports and checked through ingestion reports.
 ---
 
-import CalloutPreviewOnlyContent from "/snippets/retail-media/v2026-preview/CalloutPreviewOnlyContent.mdx";
+A catalog holds a merchant's products in Criteo. In this version of the API, you update the catalog by importing products in batches, and you check the result of each catalog ingestion.
 
+<Note>
+  See the full list of endpoints and parameters in the [→ API Reference](/retail-media/experimental/reference/catalog/experimentalretail-mediacatalogproductsbatch)
+</Note>
 
+## How catalog updates work
 
-## Introduction
+- Products are sent in batches. Each entry has a `merchantId` and a `method`: `insert` adds or updates a product, `delete` removes it.
+- Batches are processed asynchronously. Submitting a batch returns an `operationToken`, used to get the batch report and its status.
+- Every catalog ingestion is recorded for the merchant, whether it comes from a product import (`productImporter`) or a catalog import (`catalogImport`).
+- The ingestion summary reports what triggered the ingestion, how long it ran, how many offers it held, what it changed, and how clean the data was.
+- An ingestion can be `blocked` when the catalog data does not pass quality validation. A blocked catalog is not published.
 
-A **catalog** is a snapshot of all catalog products from brands & retailers associated with the account, typically updated once a day. Each account has one catalog specifying all the products the account is eligible to promote.
+## Constraints
 
-* Catalogs are requested & retrieved through asynchronous endpoints
-
-* Product attributes are scoped to the retailer except for universal IDs such as GTIN, if available
-
-* Brand attributes are standardized across retailers
-
-* Catalogs are in the currency of the retailer
-
-* Catalog outputs are UTF-8 encoded
-
-* Catalog are returned as a [newline-delimited JSON byte stream](https://en.wikipedia.org/wiki/JSON_streaming)
-
-<CalloutPreviewOnlyContent />
-
-***
-
-<br />
+- Only send new, updated, or deleted products. The product import is not a feed ingestion mechanism.
+- Products that are not updated expire after 30 days. Use `expirationDate` to extend this, up to 1 year from the last update.
+- One `merchantId` per batch, up to 1,000 products, and no duplicate products.

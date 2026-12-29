@@ -1,0 +1,87 @@
+---
+title: "Search and list Onsite Display creatives"
+sidebarTitle: "Search and list creatives"
+description: "How to find an account's creatives by ID, name, type, page type, retailer or template, or list them all, one page at a time."
+---
+
+This guide shows the two ways to read an account's creatives in bulk: search with filters, or list them all. By the end, you will have the creatives you need, each in its latest version, with the information to sync them with your own system.
+
+<Info>
+  These endpoints are available in the `Experimental` version of the Retail Media API.
+  Experimental endpoints may change without prior notice. See the [versioning policy](/criteo-apis/docs/versioning-policy) for details.
+</Info>
+
+**Use this guide if you:**
+
+- need to find creatives by name, retailer, template or type,
+- sync every creative of an account with your own tool,
+- need a creative's product rules to set up its line item.
+
+---
+
+## Prerequisites
+
+Before calling these endpoints, ensure the following are in place:
+
+- **Auth scope**: `RetailMedia_Campaign_Read` — see [Authentication](/retail-media/experimental/docs/authentication)
+- **Account ID**: the `accountId` that owns the creatives
+
+---
+
+## Steps
+
+Pick the call that fits your need. Both are paginated and return each creative in its latest version, with its stable ID.
+
+| You need | Use |
+|---|---|
+| Creatives matching filters, plus each template's product rules | Search (step 1) |
+| Every creative of the account, with full content | List (step 2) |
+
+### 1. Search creatives with filters
+
+[→ `POST /retail-media/accounts/{account-id}/creatives/search`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creativessearch)
+
+All filters are optional and go in `data.attributes`: `creativeIds`, `creativeName` (name contains), `creativeTypes`, `pageTypes`, `retailerIds` and `templateIds`. Filters combine with AND, values within one filter with OR. Sending no filter returns every creative of the account. The page goes in `meta`, next to `data`.
+
+```bash
+curl -X POST "https://api.criteo.com/experimental/retail-media/accounts/1234/creatives/search" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "meta": { "offset": 0, "limit": 50 },
+    "data": {
+      "attributes": {
+        "retailerIds": ["301"],
+        "creativeTypes": ["commerceDisplay"]
+      }
+    }
+  }'
+```
+
+Each result is a summary of the creative: `name`, `status`, `retailerId`, `templateId`, `creativeType`, `pageTypes`, `thumbnailUrl`, dates, and `additionalTemplateProperties`. The latter carries the template's product rules (number of product collections and products per collection) so you can set up the line item without reading the template. To get a creative's variable values, read it by its `data.id`.
+
+Increase `meta.offset` by `limit` until you have read `meta.count` results.
+
+### 2. List every creative
+
+[→ `GET /retail-media/accounts/{account-id}/creatives`](/retail-media/experimental/reference/campaign/experimentalretail-mediaaccounts-creatives)
+
+Use `offset` (default `0`) and `limit` (default `50`, maximum `500`) as query parameters, and follow `links.next` until it is `null`. Each item is the full creative, with its `templateVariableValues`. Newest creatives come first.
+
+---
+
+## Verify
+
+A successful call returns HTTP `200` with `meta.count` equal to the total number of matching creatives across all pages. Each item's `data.id` is the creative's stable ID.
+
+---
+
+## Constraints
+
+| Limit | Value |
+|---|---|
+| Page size (`limit`) | 1 to 500, default 50 |
+| `creativeIds` filter | Up to 500 IDs |
+| `retailerIds` and `templateIds` filters | Up to 100 IDs each |
+| Archived creatives | Never returned |
+| List order | Newest first |

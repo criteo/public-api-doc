@@ -1,277 +1,66 @@
 ---
-title: Line Item Diagnostics
-description: Check whether line items can serve and identify the configuration issues that prevent delivery.
+title: Check Line Item Delivery Readiness
+description: How to diagnose configuration issues that prevent a line item from serving ads.
 ---
 
-import { EndpointBadge } from "/snippets/EndpointBadge.jsx";
+This guide covers running delivery checks on a line item or all line items in a campaign, and interpreting the results to fix blocking issues.
 
-## Overview
+<Info>
+  This endpoint is available in the Experimental version and in the [`2027-01` Release Candidate](/retail-media/v2027.01-rc/docs/line-item-diagnostics) of the Retail Media API.
+</Info>
 
-Use the Line Item Diagnostics endpoint to check whether a line item is configured correctly. The response reports a status for each evaluated line item and, when requested, the configuration context, evaluated parameters, and issues that require attention.
+A line item passes four independent delivery gates before it serves: it must be complete (all required blocks configured), active (not paused), within budget (no daily or lifetime cap hit), and approved (retailer has approved its properties). Any gate can block delivery on its own. Because retailer review is partial — creatives, products, and manual targeting are reviewed independently — a line item can be in `CanPartiallyServe` state: delivering on its approved properties while rejected ones are still outstanding. Diagnostics is the only endpoint that surfaces partial delivery.
 
-Your access token must be authorized to view the selected resource. See [Authentication](/retail-media/experimental/docs/authentication).
+---
 
-## Endpoint
+## Prerequisites
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/diagnostics/line-item-checks` | Diagnose line item configuration for a single line item or all line items in a campaign. |
+- **Auth scope**: `RetailMedia_Campaign_Read` — see [Authentication](/retail-media/experimental/docs/authentication)
+- **Line item ID** or **campaign ID**: one or the other — not both
 
-## Get Line Item Diagnostics
+---
 
-<EndpointBadge method="get">
-```http
-https://api.criteo.com/experimental/retail-media/diagnostics/line-item-checks
-```
-</EndpointBadge>
+## Steps
 
-Send exactly one resource selector: `line-item-id` or `campaign-id`. A line-item request returns one result. A campaign request returns results for all line items, paginated.
+### 1. Run diagnostics
 
-Diagnostics are available only for supported buy types. Requests for unsupported buy types return `400 Bad Request`.
+[→ `GET /retail-media/diagnostics/line-item-checks`](/retail-media/experimental/reference/campaign/experimentalretail-mediadiagnosticsline-item-checks)
 
-### Query Parameters
-
-| Parameter | Type | Required | Description |
-| --- | --- | --- | --- |
-| `line-item-id` | string | One selector is required | ID of the line item to evaluate. Do not send it with `campaign-id`. |
-| `campaign-id` | string | One selector is required | ID of the campaign whose line items to evaluate. Do not send it with `line-item-id`. |
-| `use-approved-targeting` | boolean | No | When `true` (default), this checks the line item's approved targeting. When `false`, it checks the targeting changes awaiting approval. |
-| `fields` | string | No | Comma-separated optional attributes to return: `context`, `issues`, and `parameters`. When omitted, all three are returned. `status` and `systemData` are always returned; requesting them produces an `invalid-fields` warning. |
-| `cursor` | string | No | Continuation token from the previous campaign response's `meta.cursor`. Only valid with `campaign-id`. Omit it for the first page; for subsequent pages, pass the returned value unchanged without interpreting its format. |
-| `limit` | integer | No | Maximum results in a campaign page. Applies only to `campaign-id` requests. Accepts values from `1` to `25` and defaults to `25`. |
-
-### Response Attributes
-
-Each result is in `data[].attributes`.
-
-| Attribute | Type | Description |
-| --- | --- | --- |
-| `status` | string | `CanFullyServe`, `CanPartiallyServe`, `CannotServe`, or `Unknown`. Always included. |
-| `systemData` | object | Check and source timestamps: `checkTime`, `lineItemCreatedTime`, and `lineItemUpdatedTime`. Always included. |
-| `context` | object | IDs and types associated with the check: `accountId`, `campaignId`, `retailerId`, `lineItemId`, `campaignType`, and `buyType`. |
-| `parameters` | object | Name/value pairs used while evaluating rules. |
-| `issues` | array | Issues found in the line item's configuration. Each issue includes `ruleId`, `ruleName`, `code`, `severity`, `tags`, `format`, `outputParameters`, `message`, `id`, and optional `parentId`. |
-
-### Status Values
-
-| Status | Description |
-| --- | --- |
-| `CanFullyServe` | The line item is correctly configured, with no identified issues that limit serving. |
-| `CanPartiallyServe` | The line item can serve in some contexts, but one or more issues limit serving. |
-| `CannotServe` | Configuration issues prevent the line item from serving. |
-| `Unknown` | The check could not complete. Inspect `warnings` and retry later. |
-
-### Campaign Pagination
-
-For campaign requests, the top-level `meta` object contains:
-
-| Field | Description |
-| --- | --- |
-| `cursor` | Continuation token for the next page, or `null` when no next page is available. |
-| `limit` | Maximum number of results per page. |
-| `count` | Total number of line items in the campaign result set. |
-
-The top-level `links` object provides URLs for navigating campaign results:
-
-| Link | Description |
-| --- | --- |
-| `first` | URL for the first page, without a cursor. |
-| `prev` | URL for the previous page, or `null` when unavailable. |
-| `next` | URL for the next page, or `null` when traversal is complete. |
-| `last` | URL for the last page, or `null` when unavailable without traversing the collection. |
-
-### Line Item Example
-
-<Accordion title="Example request">
+Send exactly one selector: `line-item-id` for a single check, or `campaign-id` to check all line items in a campaign. Use `fields` to control which details are returned (`context`, `issues`, `parameters`); `status` and `systemData` are always included.
 
 ```bash
-curl -L -X GET \
-  'https://api.criteo.com/experimental/retail-media/diagnostics/line-item-checks?line-item-id=112233445566778899&fields=context,issues,parameters' \
-  -H 'Accept: application/json' \
-  -H 'Authorization: Bearer <MY_ACCESS_TOKEN>'
+curl -X GET "https://api.criteo.com/experimental/retail-media/diagnostics/line-item-checks?line-item-id=112233445566778899&fields=context,issues" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>" \
+  -H "Accept: application/json"
 ```
 
-</Accordion>
+### 2. Interpret the status
 
-<Accordion title="Example response (200 OK)">
+| Status | Meaning |
+|---|---|
+| `CanFullyServe` | No delivery-blocking issues found |
+| `CanPartiallyServe` | Serving in some contexts — check `issues` for what limits it |
+| `CannotServe` | Configuration issues block all delivery — resolve `issues` with `severity: Error` |
+| `Unknown` | Check could not complete — retry; do not interpret as "can serve" |
 
-```json
-{
-  "data": [
-    {
-      "type": "LineItemCheck",
-      "attributes": {
-        "status": "CannotServe",
-        "systemData": {
-          "checkTime": "2026-10-21T14:30:00Z",
-          "lineItemCreatedTime": "2026-10-01T09:00:00Z",
-          "lineItemUpdatedTime": "2026-10-21T14:00:00Z"
-        },
-        "context": {
-          "accountId": "12345",
-          "campaignId": "99887766",
-          "retailerId": "54321",
-          "lineItemId": "112233445566778899",
-          "campaignType": "OnsiteDisplay",
-          "buyType": "Auction"
-        },
-        "parameters": {
-          "TargetIdParameter": "112233445566778899",
-          "TargetNameParameter": "Example line item"
-        },
-        "issues": [
-          {
-            "ruleId": "LineItemMustHaveValidCreatives",
-            "ruleName": "line item must have valid creatives",
-            "code": "LineItemHasNoCreatives",
-            "severity": "Error",
-            "tags": ["Creative", "LineItem"],
-            "format": "Line item has no creatives",
-            "outputParameters": {},
-            "message": "Line item has no creatives",
-            "id": 1,
-            "parentId": null
-          }
-        ]
-      }
-    }
-  ],
-  "warnings": [],
-  "errors": []
-}
-```
+### 3. Paginate campaign results
 
-</Accordion>
+For `campaign-id` requests, pass the `meta.cursor` value from the previous response as `cursor` to fetch the next page. Set `limit` (1–25, default 25).
 
-### Campaign Pagination Example
+---
 
-Use `campaign-id` to check a campaign's line items. This example requests up to 25 results per page and includes only `context` among the optional attributes.
+## Verify
 
-<Accordion title="Example request">
+A successful response returns HTTP `200`. For each line item, confirm `status` is `CanFullyServe`. If `status` is `Unknown`, inspect `warnings` and retry later.
 
-```bash
-curl -L -X GET \
-  'https://api.criteo.com/experimental/retail-media/diagnostics/line-item-checks?campaign-id=99887766&limit=25&fields=context' \
-  -H 'Accept: application/json' \
-  -H 'Authorization: Bearer <MY_ACCESS_TOKEN>'
-```
+---
 
-</Accordion>
+## Constraints
 
-<Accordion title="Example response (200 OK)">
-
-The response below shows one of the 25 results on the first page of a campaign with 50 line items; the other results are omitted for brevity. The cursor value is illustrative. Use the actual cursor or navigation URL returned by the API.
-
-```json
-{
-  "data": [
-    {
-      "type": "LineItemCheck",
-      "attributes": {
-        "status": "CanFullyServe",
-        "systemData": {
-          "checkTime": "2026-10-21T14:30:00Z",
-          "lineItemCreatedTime": "2026-10-01T09:00:00Z",
-          "lineItemUpdatedTime": "2026-10-21T14:00:00Z"
-        },
-        "context": {
-          "accountId": "12345",
-          "campaignId": "99887766",
-          "retailerId": "54321",
-          "lineItemId": "112233445566778899",
-          "campaignType": "OnsiteDisplay",
-          "buyType": "Auction"
-        }
-      }
-    }
-  ],
-  "warnings": [],
-  "errors": [],
-  "meta": {
-    "cursor": "4A2FF_12",
-    "limit": 25,
-    "count": 50
-  },
-  "links": {
-    "first": "https://api.criteo.com/experimental/retail-media/diagnostics/line-item-checks?campaign-id=99887766&limit=25&fields=context",
-    "prev": null,
-    "next": "https://api.criteo.com/experimental/retail-media/diagnostics/line-item-checks?campaign-id=99887766&limit=25&fields=context&cursor=4A2FF_12",
-    "last": "https://api.criteo.com/experimental/retail-media/diagnostics/line-item-checks?campaign-id=99887766&limit=25&fields=context&cursor=4A2FF_12"
-  }
-}
-```
-
-</Accordion>
-
-Here, `meta.count` is the total number of line items in the campaign result set, while `meta.limit` is the page size. Follow `links.next` to retrieve the next page, using the same authorization header. Continue until `links.next` is `null`. Alternatively, pass `meta.cursor` unchanged in the next request's `cursor` query parameter, retaining the other query parameters.
-
-### Result Availability
-
-A recoverable dependency failure during a line item check returns `200 OK` with `status` set to `Unknown` and a `result-unavailable` warning. Treat this as an incomplete result and retry later; do not interpret it as confirmation that the line item can serve.
-
-<Accordion title="Example response with Unknown status (200 OK)">
-
-The following example shows a check that could not complete because a dependent service was unavailable. Optional attributes are omitted for brevity; source timestamps use their default values because the line item data could not be retrieved.
-
-```json
-{
-  "data": [
-    {
-      "type": "LineItemCheck",
-      "attributes": {
-        "status": "Unknown",
-        "systemData": {
-          "checkTime": "2026-10-21T14:30:00Z",
-          "lineItemCreatedTime": "0001-01-01T00:00:00",
-          "lineItemUpdatedTime": "0001-01-01T00:00:00"
-        }
-      }
-    }
-  ],
-  "warnings": [
-    {
-      "code": "result-unavailable",
-      "type": "availability",
-      "title": "The result could not be determined",
-      "detail": "The result for line item 112233445566778899 could not be determined because a dependent service was unavailable."
-    }
-  ],
-  "errors": []
-}
-```
-
-</Accordion>
-
-<Accordion title="Example error response (400)">
-
-A campaign request with an invalid or malformed `cursor` returns `400 Bad Request`:
-
-```json
-{
-  "warnings": [],
-  "errors": [
-    {
-      "code": "invalid-cursor",
-      "type": "validation",
-      "title": "The request couldn't be validated.",
-      "detail": "The cursor is invalid or malformed. Request the first page again to obtain a new cursor."
-    }
-  ]
-}
-```
-
-Retry the campaign request without `cursor` to retrieve the first page and obtain a new continuation token.
-
-</Accordion>
-
-### Errors
-
-| HTTP status | Code | Description |
-| --- | --- | --- |
-| `400` | `request-invalid` | Both or neither selector was supplied. |
-| `400` | `invalid-limit` | The requested campaign page size is outside the supported range of `1` to `25`. |
-| `400` | `invalid-cursor` | The cursor is malformed or does not represent a valid continuation position. Request the first page again to obtain a new cursor. |
-| `400` | `invalid-fields` | `fields` contains an unsupported or duplicate optional field. |
-| `400` | `unsupported-buy-type` | Diagnostics are not supported for the selected campaign or line item's buy type. |
-| `401` | — | The caller is not authenticated. |
-| `403` | `not-authorized` | The resource does not exist, has an invalid ID, or the caller cannot access it. |
+| Limit | Value |
+|---|---|
+| Selector | `line-item-id` or `campaign-id` — exactly one, not both |
+| Buy type | A campaign or line item with an unsupported buy type returns `400` (`unsupported-buy-type`) |
+| `use-approved-targeting` | Defaults to `true` — checks the line item's approved targeting. Set to `false` to check the targeting changes awaiting approval. |
+| Campaign page size | 1–25 (default 25) |
+| `fields` | `context`, `issues`, `parameters` — do not include `status` or `systemData` (always returned) |

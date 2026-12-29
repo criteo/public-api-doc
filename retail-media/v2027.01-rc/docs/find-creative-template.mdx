@@ -1,0 +1,86 @@
+---
+title: "Find a creative template for a retailer"
+sidebarTitle: "Find a template"
+description: "How to list the templates a retailer offers and read the variables and image requirements of the one you want to build a creative on."
+---
+
+This guide walks you through discovering a retailer's Onsite Display templates and reading one in detail. By the end, you will have a template ID and the full list of variables, required values and image requirements you need to create a creative.
+
+**Use this guide if you:**
+
+- build creatives for a retailer for the first time,
+- need the exact image sizes and text limits of a retailer's format before preparing content.
+
+---
+
+## Prerequisites
+
+Before calling these endpoints, ensure the following are in place:
+
+- **Auth scope**: `RetailMedia_Campaign_Read` — see [Authentication](/retail-media/v2027.01-rc/docs/authentication)
+- **Retailer ID**: a `retailerId` the account can build creatives for, obtained with `POST /retail-media/accounts/{account-id}/retailers/search`
+- **Concepts**: you know what a template and a template variable are — see [Onsite Display Creatives](/retail-media/v2027.01-rc/docs/creatives-concepts)
+
+---
+
+## Steps
+
+### 1. List the retailer's templates
+
+**Endpoint:** `GET /retail-media/retailers/{retailer-id}/templates`
+
+The list is paginated. Use `offset` (default `0`) and `limit` (default `50`, maximum `500`) to page through it, and follow `links.next` until it is `null`. Templates are ordered by ID.
+
+```bash
+curl -X GET "https://api.criteo.com/2027-01/retail-media/retailers/301/templates?offset=0&limit=50" \
+  -H "Authorization: Bearer <MY_ACCESS_TOKEN>"
+```
+
+Pick the template you want by its `name` and `creativeFormatType`, then save its `id`: this is the `templateId` used in the next step and when you create the creative.
+
+<Note>
+Each item already contains the template's full definition. Step 2 is only needed when you know the template ID and want to read one template.
+</Note>
+
+### 2. Read one template
+
+**Endpoint:** `GET /retail-media/retailers/{retailer-id}/templates/{template-id}`
+
+Read the template through the same retailer you are building for. Then go through `data.attributes.sections[].templateVariables[]` and note, for each variable:
+
+- `id`: the variable ID. Send it as `templateVariableId` when you create the creative.
+- `required`: whether every creative must give it a value.
+- `type`: `text`, `choice`, `color`, `files`, `hyperlink` or `video`, which tells you which value property to send.
+- its specification:
+  - `textVariableSpecification.maxChars` for texts,
+  - `choiceVariableSpecification` (`options`, `minSelected`, `maxSelected`) for choices,
+  - `filesVariableSpecification` (`extensions`, `maxBytes`, `width`, `height`, `safeZone`, `minFiles`, `maxFiles`) for images.
+
+For commerce templates (templates that show products), also note `productCollectionsMin`, `productCollectionsMax`, `productsPerCollectionMin`, `productsPerCollectionMax` and `displayableProductsMax`. They apply to the line item, not to the creative.
+
+<Warning>
+The same template ID can show different variables or constraints from one retailer to another, because each retailer applies its own adjustments. Never reuse a template definition read through another retailer.
+</Warning>
+
+<Note>
+Prepare every image before you upload it: resize it to the exact `width` and `height` of its variable, keep it under `maxBytes`, and keep important content inside the `safeZone`.
+</Note>
+
+<Note>
+Choosing an option of a `choice` variable can make other variables apply. They are listed in that option's `dependentVariables`.
+</Note>
+
+---
+
+## Verify
+
+A successful list returns HTTP `200` with a non-empty `data` array and `meta.count` equal to the total number of templates the retailer offers. A successful read returns HTTP `200` with `data.attributes.sections` containing at least one section.
+
+---
+
+## Constraints
+
+| Limit | Value |
+|---|---|
+| Page size (`limit`) | 1 to 500, default 50 |
+| Templates | Read-only through the API |
